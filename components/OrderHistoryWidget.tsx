@@ -107,11 +107,11 @@ export default function OrderHistoryWidget() {
                         onPress={() => router.push('/delivery')}
                     >
                         <View style={styles.cardHeader}>
-                            <Text style={[styles.cardTitle, { color: theme.text, fontSize: responsiveText(textSize) }]} numberOfLines={1}>
+                            <Text style={[styles.cardTitle, { color: theme.text, fontSize: responsiveText(textSize) }]}>
                                 {order.name}
                             </Text>
                             <View style={[styles.statusBadge, { backgroundColor: order.status === 'Completed' ? '#4CAF50' : '#FFC107' }]}>
-                                <Text style={styles.statusText}>{order.status || 'Pending'}</Text>
+                                <Text style={[styles.statusText, { fontSize: Math.max(12, textSize - 6) }]}>{order.status || 'Pending'}</Text>
                             </View>
                         </View>
 
@@ -154,8 +154,9 @@ const styles = StyleSheet.create({
     },
     cardHeader: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         marginBottom: 8,
     },
     cardTitle: {

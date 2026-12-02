@@ -1,8 +1,10 @@
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import LocationAutocomplete, { SelectedLocation } from '@/components/LocationAutocomplete';
 import { auth, db } from '@/firebase/firebase';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { updateLocationStock } from '@/utils/equipmentStock';
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
@@ -15,8 +17,10 @@ export default function PaymentPage() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
   const { theme } = useContext(ThemeContext);
   const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
 
   const [address, setAddress] = useState('');
   const [deliveryLocation, setDeliveryLocation] = useState<SelectedLocation | null>(null);
@@ -80,13 +84,13 @@ export default function PaymentPage() {
     }
 
     if (type === 'equipment' && !address.trim()) {
-      Alert.alert('Error', 'Please enter your delivery address.');
+      Alert.alert(t.error, t.deliveryAddressRequired);
       console.log('Missing address');
       return;
     }
 
     if (type === 'equipment' && !warehouseLocation.id) {
-      Alert.alert('Error', 'Please select a pickup warehouse before payment.');
+      Alert.alert(t.error, t.pickupWarehouseRequired);
       return;
     }
 
@@ -96,7 +100,7 @@ export default function PaymentPage() {
       if (!params.bookingDate) missingFields.push('bookingDate');
       if (!params.timeSlot) missingFields.push('timeSlot');
       if (!params.docId) missingFields.push('docId');
-      Alert.alert('Error', `Missing service info: ${missingFields.join(', ')}`);
+      Alert.alert(t.error, t.missingServiceInformation);
       console.log('Missing service info:', missingFields);
       return;
     }
@@ -123,6 +127,7 @@ export default function PaymentPage() {
           const orderData = {
             productId: params.docId,
             name: params.name,
+            image: String(params.image || ''),
             quantity,
             rentalDays,
             rentalStart: params.rentalStart,
@@ -169,8 +174,8 @@ export default function PaymentPage() {
 
           console.log('Stock updated and order saved');
 
-          const notifTitle = 'Order Confirmed!';
-          const notifBody = `Your order for ${params.name} has been placed successfully.`;
+          const notifTitle = t.orderConfirmedTitle;
+          const notifBody = t.orderConfirmedBody.replace('{name}', String(params.name || ''));
 
           // 🔔 Send Local Notification
           console.log('🔔 Attempting to schedule local notification...');
@@ -245,6 +250,7 @@ export default function PaymentPage() {
           const bookingData = {
             serviceId: params.docId,
             title: params.name || 'Untitled Service',
+            image: String(params.image || ''),
             description: params.description || '',
             bookingDate: params.bookingDate,
             timeSlot: params.timeSlot,
@@ -256,8 +262,11 @@ export default function PaymentPage() {
           await setDoc(userRef, { booking: arrayUnion(bookingData) }, { merge: true });
           console.log('Booking saved');
 
-          const serviceTitle = 'Booking Confirmed!';
-          const serviceBody = `Your booking for ${params.name} on ${params.bookingDate} at ${params.timeSlot} has been confirmed.`;
+          const serviceTitle = t.bookingConfirmedTitle;
+          const serviceBody = t.bookingConfirmedBody
+            .replace('{name}', String(params.name || ''))
+            .replace('{date}', String(params.bookingDate || ''))
+            .replace('{time}', String(params.timeSlot || ''));
 
           console.log('🔔 Attempting to schedule local notification...');
           Notifications.setNotificationHandler({
@@ -295,13 +304,18 @@ export default function PaymentPage() {
       }
 
       else {
-        Alert.alert('Error', 'Invalid booking type.');
+        Alert.alert(t.error, t.invalidBookingType);
         console.log('Invalid booking type detected:', type);
       }
     } catch (err) {
       console.error('Error confirming booking:', err);
-      const message = err instanceof Error ? err.message : 'Failed to confirm booking.';
-      Alert.alert('Error', message);
+      const errorMessage = err instanceof Error ? err.message : '';
+      const message = errorMessage === 'Product not found.'
+        ? t.productNotFound
+        : errorMessage === 'Not enough stock available.'
+          ? t.insufficientStock
+          : t.bookingConfirmFailed;
+      Alert.alert(t.error, message);
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -327,47 +341,47 @@ export default function PaymentPage() {
           <View style={[styles.iconCircle, { backgroundColor: theme.primaryGlow }]}>
             <Ionicons name="cash-outline" size={32} color={theme.primary} />
           </View>
-          <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>Payment Details</Text>
+          <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>{t.paymentTitle}</Text>
           <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 2 }]}>
-            Finalize your {type} booking
+            {t.finalizeBooking}
           </Text>
         </View>
 
         <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
-          <Text style={[styles.cardHeading, { color: theme.text }]}>Order Summary</Text>
+          <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>{t.orderSummary}</Text>
 
           <View style={styles.summaryRow}>
-            <Text style={[styles.summaryLabel, { color: theme.textDim }]}>Quantity</Text>
-            <Text style={[styles.summaryValue, { color: theme.text }]}>{quantity}</Text>
+            <Text style={[styles.summaryLabel, { color: theme.textDim, fontSize: textSize - 4 }]}>{t.quantity}</Text>
+            <Text style={[styles.summaryValue, { color: theme.text, fontSize: textSize - 4 }]}>{quantity}</Text>
           </View>
 
           <View style={styles.summaryRow}>
-            <Text style={[styles.summaryLabel, { color: theme.textDim }]}>Duration</Text>
-            <Text style={[styles.summaryValue, { color: theme.text }]}>{rentalDays} Day{rentalDays > 1 ? 's' : ''}</Text>
+            <Text style={[styles.summaryLabel, { color: theme.textDim, fontSize: textSize - 4 }]}>{t.duration}</Text>
+            <Text style={[styles.summaryValue, { color: theme.text, fontSize: textSize - 4 }]}>{rentalDays} {rentalDays === 1 ? t.day : t.days}</Text>
           </View>
 
           {type === 'equipment' && warehouseLocation.name && (
             <View style={styles.summaryRow}>
-              <Text style={[styles.summaryLabel, { color: theme.textDim }]}>Pickup Warehouse</Text>
-              <Text style={[styles.summaryValue, { color: theme.text, textAlign: 'right', flex: 1 }]}>{warehouseLocation.name}</Text>
+              <Text style={[styles.summaryLabel, { color: theme.textDim, fontSize: textSize - 4 }]}>{t.pickupWarehouse}</Text>
+              <Text style={[styles.summaryValue, { color: theme.text, fontSize: textSize - 4, textAlign: 'right', flex: 1 }]}>{warehouseLocation.name}</Text>
             </View>
           )}
 
           <View style={styles.divider} />
 
           <View style={styles.totalRow}>
-            <Text style={[styles.totalLabel, { color: theme.text }]}>Total Amount</Text>
-            <Text style={[styles.totalValue, { color: theme.primary }]}>${totalPrice.toFixed(2)}</Text>
+            <Text style={[styles.totalLabel, { color: theme.text, fontSize: textSize }]}>{t.totalPrice}</Text>
+            <Text style={[styles.totalValue, { color: theme.primary, fontSize: textSize + 2 }]}>${totalPrice.toFixed(2)}</Text>
           </View>
         </View>
 
         {type === 'equipment' && (
           <View style={[styles.card, { backgroundColor: theme.surface, marginTop: 20, borderWidth: 1, borderColor: theme.border }]}>
-            <Text style={[styles.cardHeading, { color: theme.text }]}>Delivery Information</Text>
+            <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>{t.address}</Text>
             <View style={styles.inputWrapper}>
               <LocationAutocomplete
-                label="Address"
-                placeholder="Search your delivery address"
+                label=""
+                placeholder={t.searchAddress}
                 value={address}
                 onChangeText={setAddress}
                 onLocationSelected={setDeliveryLocation}
@@ -395,19 +409,18 @@ export default function PaymentPage() {
           {isSubmitting ? (
             <>
               <ActivityIndicator size="small" color={theme.primary} />
-              <Text style={[styles.confirmButtonText, { color: theme.primary, marginLeft: 10 }]}>Processing...</Text>
+              <Text style={[styles.confirmButtonText, { color: theme.primary, fontSize: textSize - 1, marginLeft: 10 }]}>{t.processingPayment}</Text>
             </>
           ) : (
             <>
-              <Text style={[styles.confirmButtonText, { color: theme.primary }]}>Complete Transaction</Text>
-              <Ionicons name="shield-checkmark" size={20} color={theme.primary} style={{ marginLeft: 8 }} />
+              <Text style={[styles.confirmButtonText, { color: theme.primary, fontSize: textSize - 1 }]}>{t.confirm}</Text>
             </>
           )}
         </TouchableOpacity>
 
         <View style={styles.securitySeal}>
           <Ionicons name="lock-closed-outline" size={14} color={theme.textDim} />
-          <Text style={[styles.securityText, { color: theme.textDim }]}>Secure SSL Encrypted Payment (not really secure or real)</Text>
+          <Text style={[styles.securityText, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.demoPaymentNotice}</Text>
         </View>
       </ScrollView>
 
@@ -415,8 +428,8 @@ export default function PaymentPage() {
         <View style={styles.loadingOverlay} pointerEvents="auto">
           <View style={[styles.loadingBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.loadingTitle, { color: theme.text }]}>Processing payment</Text>
-            <Text style={[styles.loadingText, { color: theme.textDim }]}>Please wait while we confirm your booking.</Text>
+            <Text style={[styles.loadingTitle, { color: theme.text, fontSize: textSize }]}>{t.processing}</Text>
+            <Text style={[styles.loadingText, { color: theme.textDim, fontSize: textSize - 4 }]}>{t.loading}</Text>
           </View>
         </View>
       )}
@@ -472,8 +485,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  summaryLabel: { fontSize: 14, fontWeight: '500' },
-  summaryValue: { fontSize: 14, fontWeight: '700' },
+  summaryLabel: { fontSize: 14, fontWeight: '500', flexShrink: 1 },
+  summaryValue: { fontSize: 14, fontWeight: '700', flexShrink: 1 },
   divider: {
     height: 1,
     backgroundColor: 'rgba(0,0,0,0.05)',
@@ -484,8 +497,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  totalLabel: { fontSize: 16, fontWeight: '800' },
-  totalValue: { fontSize: 24, fontWeight: '900' },
+  totalLabel: { fontSize: 16, fontWeight: '800', flexShrink: 1 },
+  totalValue: { fontSize: 24, fontWeight: '900', flexShrink: 1, textAlign: 'right' },
   inputWrapper: { width: '100%' },
   confirmButton: {
     flexDirection: 'row',
@@ -496,7 +509,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 30,
   },
-  confirmButtonText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  confirmButtonText: { color: '#fff', fontWeight: '800', fontSize: 16, flexShrink: 1, textAlign: 'center' },
   securitySeal: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -507,9 +520,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     marginLeft: 6,
+    flexShrink: 1,
   },
   loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 50,
     alignItems: 'center',
     justifyContent: 'center',

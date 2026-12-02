@@ -1,5 +1,15 @@
 {
     "cleanUrls": true,
+    "redirects": [
+        { "source": "/", "destination": "/app/index.html", "permanent": true },
+        { "source": "/index.html", "destination": "/app/index.html", "permanent": true },
+        { "source": "/contact", "destination": "/app/index.html", "permanent": true },
+        { "source": "/contact.html", "destination": "/app/index.html", "permanent": true },
+        { "source": "/services", "destination": "/app/index.html", "permanent": true },
+        { "source": "/services.html", "destination": "/app/index.html", "permanent": true },
+        { "source": "/escortform", "destination": "/app/index.html", "permanent": true },
+        { "source": "/escortform.html", "destination": "/app/index.html", "permanent": true }
+    ],
     "rewrites": [
         { "source": "/app/admin_equipmentMgt", "destination": "/app/admin/admin_equipmentMgt" },
         { "source": "/app/admin_equipmentMgt.html", "destination": "/app/admin/admin_equipmentMgt.html" }

@@ -18,7 +18,11 @@ const COLOR_OPTIONS = [
 
 const COLOR_KEYS = ['background', 'text', 'primary', 'unselected', 'unselectedTab', 'icon'];
 
-type SettingsTranslation = Pick<typeof homeTranslations.en, 'standard' | 'balancedForGeneralUse'>;
+type SettingsTranslation = Pick<
+  typeof homeTranslations.en,
+  'standard' | 'balancedForGeneralUse' | 'highContrast' | 'maximumLegibility' |
+  'eyeComfort' | 'reducedBlueLightStrain'
+>;
 
 const getA11yPresets = (t: SettingsTranslation) => [
   {
@@ -46,8 +50,8 @@ const getA11yPresets = (t: SettingsTranslation) => [
     },
   },
   {
-    name: 'High Contrast',
-    description: 'Maximum legibility',
+    name: t.highContrast,
+    description: t.maximumLegibility,
     icon: 'contrast-outline',
     theme: {
       background: '#000000',
@@ -70,8 +74,8 @@ const getA11yPresets = (t: SettingsTranslation) => [
     },
   },
   {
-    name: 'Eye Comfort',
-    description: 'Reduced blue light strain',
+    name: t.eyeComfort,
+    description: t.reducedBlueLightStrain,
     icon: 'sunny-outline',
     theme: {
       background: '#fffbf0',
@@ -121,15 +125,6 @@ const SettingsScreen = () => {
     fetchVersion();
   }, []);
 
-  const labels = {
-    header: lang === 'zh' ? '参数设置' : 'System Settings',
-    appearance: lang === 'zh' ? '界面外观' : 'Appearance',
-    language: lang === 'zh' ? '应用语言' : 'Language',
-    textSize: lang === 'zh' ? '字体大小' : 'Typography',
-    accessibility: lang === 'zh' ? '辅助功能' : 'Accessibility',
-    advanced: lang === 'zh' ? '高级开发者选项' : 'Advanced Configuration',
-  };
-
   const isPresetMatch = (presetTheme: any) =>
     COLOR_KEYS.every((k) => (colors as any)[k] === presetTheme[k]);
 
@@ -138,15 +133,12 @@ const SettingsScreen = () => {
   return (
     <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingBottom: 60 }}>
       <View style={styles.headerArea}>
-        <View style={[styles.iconCircle, { backgroundColor: colors.unselectedTab }]}>
-          <Ionicons name="settings-sharp" size={32} color={colors.primary} />
-        </View>
-        <Text style={[styles.headerText, { color: colors.text, fontSize: textSize + 12 }]}>{labels.header}</Text>
+        <Text style={[styles.headerText, { color: colors.text, fontSize: textSize + 12 }]}>{t.settings}</Text>
       </View>
 
       {/* Accessibility Presets */}
       <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.text, fontSize: textSize + 2 }]}>{labels.accessibility}</Text>
+        <Text style={[styles.sectionTitle, { color: colors.text, fontSize: textSize + 2 }]}>{t.accessibility}</Text>
         {a11yPresets.map((preset) => (
           <TouchableOpacity
             key={preset.name}
@@ -183,12 +175,13 @@ const SettingsScreen = () => {
           <View style={styles.controlRow}>
             <View style={styles.controlInfo}>
               <Ionicons name="language-outline" size={20} color={colors.text} />
-              <Text style={[styles.controlLabel, { color: colors.text, fontSize: textSize - 2 }]}>{labels.language}</Text>
+              <Text style={[styles.controlLabel, { color: colors.text, fontSize: textSize - 2 }]}>{t.language}</Text>
             </View>
             <View style={styles.pickerWrap}>
               <Picker
                 selectedValue={lang}
                 style={{ color: colors.text, width: 140 }}
+                itemStyle={{ color: colors.text, fontSize: textSize - 4 }}
                 onValueChange={(v) => setLang(v)}
                 mode="dropdown"
               >
@@ -205,7 +198,7 @@ const SettingsScreen = () => {
           <View style={styles.controlRow}>
             <View style={styles.controlInfo}>
               <Ionicons name="text-outline" size={20} color={colors.text} />
-              <Text style={[styles.controlLabel, { color: colors.text, fontSize: textSize - 2 }]}>{labels.textSize}</Text>
+              <Text style={[styles.controlLabel, { color: colors.text, fontSize: textSize - 2 }]}>{t.textSize}</Text>
             </View>
             <View style={styles.sizeToggle}>
               {['S', 'M', 'L'].map((s, idx) => {
@@ -231,14 +224,14 @@ const SettingsScreen = () => {
           style={styles.advancedToggle}
           onPress={() => setShowAdvanced(!showAdvanced)}
         >
-          <Text style={[styles.sectionTitle, { color: colors.text, fontSize: textSize + 2, marginBottom: 0 }]}>{labels.advanced}</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text, fontSize: textSize + 2, marginBottom: 0 }]}>{t.advancedConfiguration}</Text>
           <Ionicons name={showAdvanced ? "chevron-up" : "chevron-down"} size={20} color={colors.text} />
         </TouchableOpacity>
 
         {showAdvanced && (
           <View style={[styles.advancedPanel, { backgroundColor: colors.unselectedTab }]}>
             <Text style={[styles.devNote, { color: colors.text + '70', fontSize: textSize - 5 }]}>
-              Modify theme individually.
+              {t.modifyThemeIndividually}
             </Text>
             {COLOR_KEYS.map((key) => (
               <View key={key} style={styles.tokenRow}>
@@ -258,7 +251,7 @@ const SettingsScreen = () => {
               style={[styles.resetBtn, { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.surface }]}
               onPress={() => setTheme(getDefaultTheme())}
             >
-              <Text style={[styles.resetBtnText, { color: colors.primary, fontSize: textSize - 3 }]}>Restore Defaults</Text>
+              <Text style={[styles.resetBtnText, { color: colors.primary, fontSize: textSize - 3 }]}>{t.restoreDefaults}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -318,10 +311,12 @@ const styles = StyleSheet.create({
   },
   controlRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    height: 60,
+    minHeight: 60,
+    paddingVertical: 10,
   },
   controlInfo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   controlLabel: { fontSize: 14, fontWeight: '700' },

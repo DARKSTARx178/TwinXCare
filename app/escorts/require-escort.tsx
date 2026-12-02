@@ -1,9 +1,11 @@
 import LocationAutocomplete, { SelectedLocation } from '@/components/LocationAutocomplete';
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { auth, db } from '@/firebase/firebase';
 import { checkMatchForRequest } from '@/services/matchingService';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Picker } from '@react-native-picker/picker';
@@ -37,7 +39,10 @@ export default function RequireEscort() {
 	const router = useRouter();
 	const { theme } = useContext(ThemeContext);
 	const { fontSize } = useAccessibility();
+	const { lang } = useLanguage();
 	const textSize = getFontSizeValue(fontSize);
+	const t = homeTranslations[lang];
+	const dateLocale = { en: 'en-SG', zh: 'zh-CN', ms: 'ms-MY', ta: 'ta-IN' }[lang];
 
 	const [date, setDate] = useState(new Date());
 	const [time, setTime] = useState(new Date());
@@ -101,6 +106,7 @@ export default function RequireEscort() {
 
 	// Helpers
 	const formatDate = (d: Date) => d.toISOString().split('T')[0];
+	const formatDateLabel = (d: Date) => d.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
 	const formatTime = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
 	const selectedHospital = hospitalCatalog.find((item) => item.id === selectedHospitalId);
@@ -111,13 +117,13 @@ export default function RequireEscort() {
 		const endTimeStr = formatTime(endTime);
 
 		if (!selectedHospital?.name || !appointmentInfo.trim()) {
-			Alert.alert('Incomplete Form', 'Please select a hospital/clinic and provide appointment information.');
+			Alert.alert(t.incompleteForm, t.selectHospitalAndAppointment);
 			return;
 		}
 
 		const currentUid = auth?.currentUser?.uid;
 		if (!currentUid) {
-			Alert.alert('Login Required', 'Please sign in first.');
+			Alert.alert(t.loginRequired, t.signInFirst);
 			return;
 		}
 
@@ -127,7 +133,7 @@ export default function RequireEscort() {
 		const userType = String(userData.userType || '');
 		const canSubmitRequest = role === 'admin' || userType === 'standard' || !userType;
 		if (!canSubmitRequest) {
-			Alert.alert('Not Allowed', 'Only patient accounts can submit escort requests. Escort volunteers should submit availability instead.');
+			Alert.alert(t.notAllowed, t.patientEscortRequestOnly);
 			return;
 		}
 
@@ -192,11 +198,11 @@ export default function RequireEscort() {
 
 			checkMatchForRequest(docRef.id, requestData);
 
-			Alert.alert('Request Sent', 'Your medical escort request has been submitted successfully.');
+			Alert.alert(t.requestSent, t.medicalEscortRequestSubmitted);
 			router.back();
 		} catch (error) {
 			console.error('Failed to submit escort request:', error);
-			Alert.alert('Error', 'Unable to process your request at this time. Please try again.');
+			Alert.alert(t.error, t.unableProcessRequest);
 		} finally {
 			setSubmitting(false);
 		}
@@ -222,29 +228,29 @@ export default function RequireEscort() {
 				<View style={[styles.iconCircle, { backgroundColor: '#fdf2f2' }]}>
 					<Ionicons name="medical-outline" size={32} color="#ef4444" />
 				</View>
-				<Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>Request Escort</Text>
+				<Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>{t.requestEscortTitle}</Text>
 				<Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 2 }]}>
-					Request a volunteer to assist you for your medical appointments
+					{t.requestEscortSubtitle}
 				</Text>
 			</View>
 
 			<View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
-				<Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>Time & Schedule</Text>
+				<Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>{t.timeAndSchedule}</Text>
 
 				<View style={styles.inputWrapper}>
-					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Appointment Date</Text>
+					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.appointmentDate}</Text>
 					<TouchableOpacity
 						onPress={() => setShowDatePicker(true)}
 						style={[styles.datePicker, { backgroundColor: '#F1F5F9' }]}
 					>
 						<Ionicons name="calendar-outline" size={20} color={theme.primary} style={{ marginRight: 10 }} />
-						<Text style={[styles.dateText, { color: theme.text, fontSize: textSize - 1 }]}>{formatDate(date)}</Text>
+						<Text style={[styles.dateText, { color: theme.text, fontSize: textSize - 1 }]}>{formatDateLabel(date)}</Text>
 					</TouchableOpacity>
 				</View>
 
 				<View style={[styles.formRow, { gap: 12 }]}>
 					<View style={styles.inputWrapper}>
-						<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Starts At</Text>
+						<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.starts}</Text>
 						<TouchableOpacity
 							onPress={() => setShowTimePicker(true)}
 							style={[styles.timePicker, { backgroundColor: '#F1F5F9' }]}
@@ -254,7 +260,7 @@ export default function RequireEscort() {
 						</TouchableOpacity>
 					</View>
 					<View style={styles.inputWrapper}>
-						<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Estimated End</Text>
+						<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.estimatedEnd}</Text>
 						<TouchableOpacity
 							onPress={() => setShowEndTimePicker(true)}
 							style={[styles.timePicker, { backgroundColor: '#F1F5F9' }]}
@@ -306,10 +312,10 @@ export default function RequireEscort() {
 			</View>
 
 			<View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
-				<Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>Patient & Appointment Info</Text>
+				<Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>{t.patientAppointmentInfo}</Text>
 
 				<View style={styles.inputWrapper}>
-					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Hospital / Clinic</Text>
+					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.hospitalClinic}</Text>
 			<View style={[styles.pickerWrap, { borderColor: theme.border }]}> 
 				<Picker
 					selectedValue={selectedHospitalId}
@@ -317,7 +323,7 @@ export default function RequireEscort() {
 					style={{ color: theme.text, fontSize: textSize - 1 }}
 				>
 					{hospitalCatalog.length === 0 ? (
-						<Picker.Item label="Loading hospitals..." value="" />
+						<Picker.Item label={t.loadingHospitals} value="" />
 					) : (
 						hospitalCatalog.map((item) => (
 							<Picker.Item key={item.id} label={item.name} value={item.id} />
@@ -328,8 +334,8 @@ export default function RequireEscort() {
 				</View>
 				<View style={styles.inputWrapper}>
 					<LocationAutocomplete
-						label="Pickup Location"
-						placeholder="Block, area, MRT, or pickup point"
+						label={t.pickupLocation}
+						placeholder={t.searchAddress}
 						value={pickupLocation}
 						onChangeText={setPickupLocation}
 						onLocationSelected={setPickupCoordinates}
@@ -339,10 +345,10 @@ export default function RequireEscort() {
 				</View>
 
 				<View style={styles.inputWrapper}>
-					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Appointment Info</Text>
+					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.appointmentInfo}</Text>
 					<TextInput
 						style={[styles.input, { color: theme.text, fontSize: textSize - 1 }]}
-						placeholder="e.g. back pain, joint pain"
+						placeholder={t.appointmentExample}
 						placeholderTextColor="#94a3b8"
 						value={appointmentInfo}
 						onChangeText={setAppointmentInfo}
@@ -351,7 +357,7 @@ export default function RequireEscort() {
 
 				<View style={styles.formRow}>
 					<View style={[styles.inputWrapper, { flex: 1, marginRight: 12 }]}>
-						<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Patient Age</Text>
+						<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.patientAge}</Text>
 						<TextInput
 							style={[styles.input, { color: theme.text, fontSize: textSize - 1 }]}
 							placeholder="70"
@@ -361,10 +367,10 @@ export default function RequireEscort() {
 						/>
 					</View>
 					<View style={[styles.inputWrapper, { flex: 2 }]}>
-						<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Contact Phone</Text>
+						<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.phoneNumber}</Text>
 						<TextInput
 							style={[styles.input, { color: theme.text, fontSize: textSize - 1 }]}
-							placeholder="Mobile number"
+							placeholder={t.phoneNumber}
 							placeholderTextColor="#94a3b8"
 							value={contactPhone}
 							onChangeText={setContactPhone}
@@ -374,10 +380,10 @@ export default function RequireEscort() {
 				</View>
 
 				<View style={styles.inputWrapper}>
-					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Emergency Contact Number</Text>
+					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.emergencyContactNumber}</Text>
 					<TextInput
 						style={[styles.input, { color: theme.text, fontSize: textSize - 1 }]}
-						placeholder="Emergency contact number"
+						placeholder={t.emergencyContactNumber}
 						placeholderTextColor="#94a3b8"
 						value={emergencyContactPhone}
 						onChangeText={setEmergencyContactPhone}
@@ -386,10 +392,10 @@ export default function RequireEscort() {
 				</View>
 
 				<View style={styles.inputWrapper}>
-					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Medical Details / Notes / Constraints</Text>
+					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.medicalDetailsNotesConstraints}</Text>
 					<TextInput
 						style={[styles.input, { color: theme.text, fontSize: textSize - 1, minHeight: 80, textAlignVertical: 'top' }]}
-						placeholder="Mobility constraints, medications, etc."
+						placeholder={t.medicalDetailsNotesConstraints}
 						placeholderTextColor="#94a3b8"
 						value={medicalDetails}
 						onChangeText={setMedicalDetails}
@@ -398,7 +404,7 @@ export default function RequireEscort() {
 				</View>
 
 				<View style={styles.inputWrapper}>
-					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Required Certification</Text>
+					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.requiredCertification}</Text>
 					<View style={[styles.pickerWrap, { borderColor: theme.border }]}>
 						<Picker
 							enabled={!submitting && certCatalog.length > 0}
@@ -407,7 +413,7 @@ export default function RequireEscort() {
 							style={{ color: theme.text, fontSize: textSize - 1 }}
 						>
 							{certCatalog.length === 0 ? (
-								<Picker.Item label="No certification types configured by admin" value="" />
+								<Picker.Item label={t.noCertTypesConfigured} value="" />
 							) : (
 								certCatalog.map((item) => (
 									<Picker.Item key={item.id} label={item.name} value={item.id} />
@@ -417,16 +423,16 @@ export default function RequireEscort() {
 					</View>
 					{selectedCertId ? (
 						<Text style={[styles.helperText, { color: theme.textDim, fontSize: textSize - 4 }]}>
-							{certCatalog.find((item) => item.id === selectedCertId)?.description || 'Selected certification will be shared with volunteers.'}
+							{certCatalog.find((item) => item.id === selectedCertId)?.description || t.certSharedWithVolunteers}
 						</Text>
 					) : null}
 				</View>
 
 				<View style={styles.inputWrapper}>
-					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Instructions</Text>
+					<Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.instructions}</Text>
 					<TextInput
 						style={[styles.input, { color: theme.text, fontSize: textSize - 1, minHeight: 60, textAlignVertical: 'top' }]}
-						placeholder="Anything else we should know?"
+						placeholder={t.additionalInfoPlaceholder}
 						placeholderTextColor="#94a3b8"
 						value={instructions}
 						onChangeText={setInstructions}
@@ -445,7 +451,7 @@ export default function RequireEscort() {
 					activeOpacity={0.8}
 				>
 					<Text style={[styles.submitText, { color: submitting ? '#94B3B8' : theme.primary, fontSize: textSize }]}>
-						{submitting ? 'Processing...' : 'Submit Request'}
+						{submitting ? t.processing : t.submitRequest}
 					</Text>
 					{!submitting && <Ionicons name="send-outline" size={18} color={theme.primary} style={{ marginLeft: 8 }} />}
 				</TouchableOpacity>

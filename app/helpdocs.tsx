@@ -1,6 +1,8 @@
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useContext } from 'react';
@@ -10,7 +12,9 @@ export default function HelpDocs() {
   const router = useRouter();
   const { theme } = useContext(ThemeContext);
   const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
   const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
   const screenWidth = Dimensions.get('window').width;
   const responsiveText = (base: number) => Math.max((base + textSize - 16) * (screenWidth / 400), (base + textSize - 16) * 0.85);
 
@@ -24,67 +28,67 @@ export default function HelpDocs() {
         <View style={[styles.iconCircle, { backgroundColor: theme.primaryGlow }]}>
           <Ionicons name="help-circle-outline" size={32} color={theme.primary} />
         </View>
-        <Text style={[styles.title, { color: theme.text, fontSize: responsiveText(28) }]}>Support Center</Text>
-        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: responsiveText(14) }]}>How can we assist you today?</Text>
+        <Text style={[styles.title, { color: theme.text, fontSize: responsiveText(28) }]}>{t.supportCenter}</Text>
+        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: responsiveText(14) }]}>{t.howCanWeAssist}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="planet-outline" size={22} color={theme.primary} style={{ marginRight: 10 }} />
-            <Text style={[styles.sectionTitle, { color: theme.text, fontSize: responsiveText(18) }]}>Getting Started</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text, fontSize: responsiveText(18) }]}>{t.gettingStarted}</Text>
           </View>
           <Text style={[styles.text, { color: theme.textDim, fontSize: responsiveText(14) }]}>
-            Welcome to TwinXCare! Our platform is designed to provide seamless care coordination, medical equipment rentals, and professional caregiving services.
+            {t.gettingStartedDescription}
           </Text>
         </View>
 
         <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="map-outline" size={22} color={theme.primary} style={{ marginRight: 10 }} />
-            <Text style={[styles.sectionTitle, { color: theme.text, fontSize: responsiveText(18) }]}>Navigation Guide</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text, fontSize: responsiveText(18) }]}>{t.navigationGuide}</Text>
           </View>
 
           <View style={styles.navItem}>
-            <Text style={[styles.navLabel, { color: theme.text, fontSize: responsiveText(15) }]}>🏠 Home</Text>
-            <Text style={[styles.navText, { color: theme.textDim, fontSize: responsiveText(13) }]}>Quick access to all main features and history.</Text>
+            <Text style={[styles.navLabel, { color: theme.text, fontSize: responsiveText(15) }]}>🏠 {t.homeGuide}</Text>
+            <Text style={[styles.navText, { color: theme.textDim, fontSize: responsiveText(13) }]}>{t.homeGuideDescription}</Text>
           </View>
 
           <View style={styles.navItem}>
-            <Text style={[styles.navLabel, { color: theme.text, fontSize: responsiveText(15) }]}>🛠 Book Equipment</Text>
-            <Text style={[styles.navText, { color: theme.textDim, fontSize: responsiveText(13) }]}>Browse and rent medical items available for order.</Text>
+            <Text style={[styles.navLabel, { color: theme.text, fontSize: responsiveText(15) }]}>🛠 {t.equipmentGuide}</Text>
+            <Text style={[styles.navText, { color: theme.textDim, fontSize: responsiveText(13) }]}>{t.equipmentGuideDescription}</Text>
           </View>
 
           <View style={styles.navItem}>
-            <Text style={[styles.navLabel, { color: theme.text, fontSize: responsiveText(15) }]}>🤝 Services</Text>
-            <Text style={[styles.navText, { color: theme.textDim, fontSize: responsiveText(13) }]}>Request caregivers or tailored professional assistance.</Text>
+            <Text style={[styles.navLabel, { color: theme.text, fontSize: responsiveText(15) }]}>🤝 {t.servicesGuide}</Text>
+            <Text style={[styles.navText, { color: theme.textDim, fontSize: responsiveText(13) }]}>{t.servicesGuideDescription}</Text>
           </View>
 
           <View style={styles.navItem}>
-            <Text style={[styles.navLabel, { color: theme.text, fontSize: responsiveText(15) }]}>📋 My Rentals</Text>
-            <Text style={[styles.navText, { color: theme.textDim, fontSize: responsiveText(13) }]}>Manage active bookings and return equipment.</Text>
+            <Text style={[styles.navLabel, { color: theme.text, fontSize: responsiveText(15) }]}>📋 {t.rentalsGuide}</Text>
+            <Text style={[styles.navText, { color: theme.textDim, fontSize: responsiveText(13) }]}>{t.rentalsGuideDescription}</Text>
           </View>
         </View>
 
         <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
           <View style={styles.sectionHeader}>
             <Ionicons name="chatbubbles-outline" size={22} color={theme.primary} style={{ marginRight: 10 }} />
-            <Text style={[styles.sectionTitle, { color: theme.text, fontSize: responsiveText(18) }]}>Common Questions</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text, fontSize: responsiveText(18) }]}>{t.commonQuestions}</Text>
           </View>
 
           <View style={styles.faqItem}>
-            <Text style={[styles.question, { color: theme.text, fontSize: responsiveText(15) }]}>How do I reset my password?</Text>
-            <Text style={[styles.answer, { color: theme.textDim, fontSize: responsiveText(13) }]}>Navigate to your profile and select Change Password to update credentials.</Text>
+            <Text style={[styles.question, { color: theme.text, fontSize: responsiveText(15) }]}>{t.resetPasswordQuestion}</Text>
+            <Text style={[styles.answer, { color: theme.textDim, fontSize: responsiveText(13) }]}>{t.resetPasswordAnswer}</Text>
           </View>
 
           <View style={styles.faqItem}>
-            <Text style={[styles.question, { color: theme.text, fontSize: responsiveText(15) }]}>How do I contact support?</Text>
-            <Text style={[styles.answer, { color: theme.textDim, fontSize: responsiveText(13) }]}>Submit an assistance request via the Assistance page or use the floating help button.</Text>
+            <Text style={[styles.question, { color: theme.text, fontSize: responsiveText(15) }]}>{t.contactSupportQuestion}</Text>
+            <Text style={[styles.answer, { color: theme.textDim, fontSize: responsiveText(13) }]}>{t.contactSupportAnswer}</Text>
           </View>
 
           <View style={[styles.faqItem, { borderBottomWidth: 0 }]}>
-            <Text style={[styles.question, { color: theme.text, fontSize: responsiveText(15) }]}>What is Escort Mode?</Text>
-            <Text style={[styles.answer, { color: theme.textDim, fontSize: responsiveText(13) }]}>A specialized view for volunteers to manage their availability and matches.</Text>
+            <Text style={[styles.question, { color: theme.text, fontSize: responsiveText(15) }]}>{t.escortModeQuestion}</Text>
+            <Text style={[styles.answer, { color: theme.textDim, fontSize: responsiveText(13) }]}>{t.escortModeAnswer}</Text>
           </View>
         </View>
 

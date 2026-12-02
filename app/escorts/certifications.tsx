@@ -3,9 +3,11 @@
 
 
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { auth, db } from '@/firebase/firebase';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import { Picker } from '@react-native-picker/picker';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -41,18 +43,21 @@ const toTimestampMs = (value: any) => {
   return 0;
 };
 
-const toDateLabel = (value: any) => {
-  if (!value) return 'Pending timestamp';
-  if (typeof value.toDate === 'function') return value.toDate().toLocaleString();
-  if (typeof value.seconds === 'number') return new Date(value.seconds * 1000).toLocaleString();
-  return 'Pending timestamp';
+const toDateLabel = (value: any, locale: string) => {
+  if (!value) return null;
+  if (typeof value.toDate === 'function') return value.toDate().toLocaleString(locale);
+  if (typeof value.seconds === 'number') return new Date(value.seconds * 1000).toLocaleString(locale);
+  return null;
 };
 
 export default function EscortCertifications() {
   const router = useRouter();
   const { theme } = useContext(ThemeContext);
   const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
   const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
+  const dateLocale = { en: 'en-SG', zh: 'zh-CN', ms: 'ms-MY', ta: 'ta-IN' }[lang];
 
   const [catalog, setCatalog] = useState<CertOption[]>([]);
   const [submissions, setSubmissions] = useState<CertSubmission[]>([]);
@@ -91,11 +96,11 @@ export default function EscortCertifications() {
       }
     } catch (error) {
       console.error('Failed to load certifications:', error);
-      Alert.alert('Error', 'Unable to load certification data right now.');
+      Alert.alert(t.error, t.unableLoadCertData);
     } finally {
       setLoading(false);
     }
-  }, [selectedCertId]);
+  }, [selectedCertId, t.error, t.unableLoadCertData]);
 
   useFocusEffect(
     useCallback(() => {
@@ -111,18 +116,18 @@ export default function EscortCertifications() {
   const handleSubmit = async () => {
     const user = auth.currentUser;
     if (!user) {
-      Alert.alert('Login Required', 'Please sign in before submitting a certification.');
+      Alert.alert(t.certificationLoginRequired);
       return;
     }
 
     if (!selectedCert) {
-      Alert.alert('Missing Certification', 'Please select a certification type.');
+      Alert.alert(t.error, t.selectCertificationType);
       return;
     }
 
     const trimmedLink = certificateLink.trim();
     if (!trimmedLink) {
-      Alert.alert('Missing Link', 'Please provide a certificate URL.');
+      Alert.alert(t.error, t.provideCertificateUrl);
       return;
     }
 
@@ -143,11 +148,11 @@ export default function EscortCertifications() {
 
       setCertificateLink('');
       setNotes('');
-      Alert.alert('Submitted', 'Certification sent to admins for review.');
+      Alert.alert(t.success, t.certificationSentForReview);
       await loadData();
     } catch (error) {
       console.error('Failed to submit certification:', error);
-      Alert.alert('Error', 'Failed to submit certification. Please try again.');
+      Alert.alert(t.error, t.certificationSubmitFailed);
     } finally {
       setSubmitting(false);
     }
@@ -173,14 +178,14 @@ export default function EscortCertifications() {
         <View style={[styles.iconCircle, { backgroundColor: theme.primaryGlow }]}>
           <Ionicons name="ribbon-outline" size={30} color={theme.primary} />
         </View>
-        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>Certifications</Text>
-        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 3 }]}>Upload your certs for approval</Text>
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>{t.certificationsTitle}</Text>
+        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 3 }]}>{t.uploadCertsForApproval}</Text>
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}> 
-        <Text style={[styles.cardTitle, { color: theme.text, fontSize: textSize + 1 }]}>Submit</Text>
+        <Text style={[styles.cardTitle, { color: theme.text, fontSize: textSize + 1 }]}>{t.submit}</Text>
 
-        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Certification Type</Text>
+        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.certificationType}</Text>
         <View style={[styles.pickerWrap, { borderColor: theme.border, backgroundColor: '#F1F5F9' }]}>
           <Picker
             enabled={!submitting && catalog.length > 0}
@@ -189,7 +194,7 @@ export default function EscortCertifications() {
             style={{ color: theme.text, fontSize: textSize - 2 }}
           >
             {catalog.length === 0 ? (
-              <Picker.Item label="No certifications configured by admin" value="" />
+              <Picker.Item label={t.noCertificationsConfigured} value="" />
             ) : (
               catalog.map((item) => (
                 <Picker.Item key={item.id} label={item.name} value={item.id} />
@@ -202,7 +207,7 @@ export default function EscortCertifications() {
           <Text style={[styles.helperText, { color: theme.textDim, fontSize: textSize - 4 }]}>{selectedCert.description}</Text>
         ) : null}
 
-        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Certificate URL</Text>
+        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.certificateUrl}</Text>
         <TextInput
           style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
           placeholder="https://drive.google.com/..."
@@ -213,10 +218,10 @@ export default function EscortCertifications() {
           onChangeText={setCertificateLink}
         />
 
-        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Notes (Optional)</Text>
+        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.optionalNotes}</Text>
         <TextInput
           style={[styles.input, styles.notesInput, { color: theme.text, fontSize: textSize - 2 }]}
-          placeholder="Certificate number, issuing body, expiry date..."
+          placeholder={t.certificateNotesPlaceholder}
           placeholderTextColor="#94a3b8"
           multiline
           value={notes}
@@ -232,33 +237,34 @@ export default function EscortCertifications() {
             (submitting || loading || catalog.length === 0) && { opacity: 0.6 },
           ]}
         >
-          <Text style={[styles.submitText, { color: theme.primary, fontSize: textSize - 1 }]}>{submitting ? 'Submitting...' : 'Submit for Review'}</Text>
+          <Text style={[styles.submitText, { color: theme.primary, fontSize: textSize - 1 }]}>{submitting ? t.submitting : t.submitForReview}</Text>
         </TouchableOpacity>
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}> 
-        <Text style={[styles.cardTitle, { color: theme.text, fontSize: textSize + 1 }]}>Submission History</Text>
+        <Text style={[styles.cardTitle, { color: theme.text, fontSize: textSize + 1 }]}>{t.submissionHistory}</Text>
         {loading ? (
-          <Text style={{ color: theme.textDim, fontSize: textSize - 2 }}>Loading submissions...</Text>
+          <Text style={{ color: theme.textDim, fontSize: textSize - 2 }}>{t.loadingSubmissions}</Text>
         ) : submissions.length === 0 ? (
-          <Text style={{ color: theme.textDim, fontSize: textSize - 2 }}>No certification submissions.</Text>
+          <Text style={{ color: theme.textDim, fontSize: textSize - 2 }}>{t.noCertificationSubmissions}</Text>
         ) : (
           submissions.map((item) => {
             const status = statusColor(item.status);
+            const translatedStatus = item.status === 'approved' ? t.approved : item.status === 'revoked' ? t.revoked : t.pending;
             return (
               <View key={item.id} style={[styles.historyItem, { borderColor: theme.border }]}> 
                 <View style={styles.historyHeader}>
-                  <Text style={[styles.historyTitle, { color: theme.text, fontSize: textSize - 2 }]}>{item.certTypeName || 'Certification'}</Text>
+                  <Text style={[styles.historyTitle, { color: theme.text, fontSize: textSize - 2 }]}>{item.certTypeName || t.certification}</Text>
                   <View style={[styles.badge, { backgroundColor: status.bg }]}> 
-                    <Text style={[styles.badgeText, { color: status.text, fontSize: textSize - 6 }]}>{item.status.toUpperCase()}</Text>
+                    <Text style={[styles.badgeText, { color: status.text, fontSize: textSize - 6 }]}>{translatedStatus}</Text>
                   </View>
                 </View>
-                <Text style={[styles.historyMeta, { color: theme.textDim, fontSize: textSize - 4 }]}>Submitted: {toDateLabel(item.createdAt)}</Text>
+                <Text style={[styles.historyMeta, { color: theme.textDim, fontSize: textSize - 4 }]}>{t.submittedOn.replace('{date}', toDateLabel(item.createdAt, dateLocale) || t.notAvailable)}</Text>
                 {item.reviewedAt ? (
-                  <Text style={[styles.historyMeta, { color: theme.textDim, fontSize: textSize - 4 }]}>Reviewed: {toDateLabel(item.reviewedAt)}</Text>
+                  <Text style={[styles.historyMeta, { color: theme.textDim, fontSize: textSize - 4 }]}>{t.reviewedOn.replace('{date}', toDateLabel(item.reviewedAt, dateLocale) || t.notAvailable)}</Text>
                 ) : null}
                 {item.reviewedByEmail ? (
-                  <Text style={[styles.historyMeta, { color: theme.textDim, fontSize: textSize - 4 }]}>Reviewer: {item.reviewedByEmail}</Text>
+                  <Text style={[styles.historyMeta, { color: theme.textDim, fontSize: textSize - 4 }]}>{t.reviewer.replace('{name}', item.reviewedByEmail)}</Text>
                 ) : null}
                 {!!item.certificateLink && (
                   <Text style={[styles.historyLink, { color: theme.primary, fontSize: textSize - 4 }]} numberOfLines={1}>{item.certificateLink}</Text>

@@ -1,9 +1,11 @@
 import LocationAutocomplete, { SelectedLocation } from '@/components/LocationAutocomplete';
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { auth, db } from '@/firebase/firebase';
 import { checkMatchForAvailability, finalizeEscortJob, lockInJob, rejectMatch } from '@/services/matchingService';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -22,7 +24,10 @@ export default function EscortAvailability() {
   const router = useRouter();
   const { theme } = useContext(ThemeContext);
   const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
   const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
+  const dateLocale = { en: 'en-SG', zh: 'zh-CN', ms: 'ms-MY', ta: 'ta-IN' }[lang];
   const { jobId, type } = useLocalSearchParams<{ jobId: string, type: 'request' | 'availability' }>();
 
   const [jobData, setJobData] = useState<any>(null);
@@ -133,11 +138,31 @@ export default function EscortAvailability() {
   const [rejectionSubmitting, setRejectionSubmitting] = useState(false);
 
   const rejectionOptions = [
-    'Not certified',
-    'Location too far',
-    'Timing conflict',
-    'Other',
+    { value: 'Not certified', label: t.notCertified },
+    { value: 'Location too far', label: t.locationTooFar },
+    { value: 'Timing conflict', label: t.timingConflict },
+    { value: 'Other', label: t.other },
   ];
+
+  const translateStatus = (status?: string) => {
+    switch (status?.toLowerCase()) {
+      case 'pending': return t.pending;
+      case 'available': return t.available;
+      case 'matched': return t.matched;
+      case 'confirmed': return t.confirmed;
+      case 'completed': return t.completed;
+      default: return t.unknownStatus;
+    }
+  };
+  const formatReviewCount = (count: number) =>
+    (count === 1 ? t.oneReview : t.reviewCount).replace('{count}', String(count));
+  const formatDateLabel = (value?: string) => {
+    if (!value) return t.notAvailable;
+    const parsedDate = new Date(`${value}T00:00:00`);
+    return Number.isNaN(parsedDate.getTime())
+      ? value
+      : parsedDate.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
+  };
 
   const onConfirm = async () => {
     if (!jobId || !jobData) return;
@@ -146,7 +171,7 @@ export default function EscortAvailability() {
     const myRole = type === 'request' ? 'patient' : 'volunteer';
 
     if (!reqId || !availId) {
-      Alert.alert("Error", "Could not find linked companion for this job.");
+      Alert.alert(t.error, t.linkedCompanionMissing);
       translateX.value = withSpring(0);
       return;
     }
@@ -161,7 +186,7 @@ export default function EscortAvailability() {
 
       await refreshMySlots();
     } else {
-      Alert.alert("Error", "Failed to confirm. Please try again.");
+      Alert.alert(t.error, t.confirmMatchFailed);
       setJobData((prev: any) => ({ ...prev, [myRole === 'patient' ? 'patientConfirmed' : 'volunteerConfirmed']: false }));
     }
     translateX.value = withSpring(0);
@@ -174,7 +199,7 @@ export default function EscortAvailability() {
     const myRole = type === 'request' ? 'patient' : 'volunteer';
 
     if (myRole === 'patient' && selectedRating === 0) {
-      Alert.alert("Rating Required", "Please select a rating before ending the job.");
+      Alert.alert(t.rating, t.ratingBeforeEnd);
       translateX.value = withSpring(0);
       return;
     }
@@ -187,7 +212,7 @@ export default function EscortAvailability() {
       const jSnap = await getDoc(doc(db, path, jobId));
       if (jSnap.exists()) setJobData(jSnap.data());
     } else {
-      Alert.alert("Error", "Failed to complete job.");
+      Alert.alert(t.error, t.completeJobFailed);
       setJobData((prev: any) => ({ ...prev, [myRole === 'patient' ? 'patientCompleted' : 'volunteerCompleted']: false }));
     }
     translateX.value = withSpring(0);
@@ -269,7 +294,7 @@ export default function EscortAvailability() {
   const onReject = async () => {
     if (!jobId || !jobData) return;
     if (!rejectionReason) {
-      Alert.alert('Select Reason', 'Please select a reason for rejecting the match.');
+      Alert.alert(t.rejectMatch, t.chooseRejectionReason);
       rejectTranslateX.value = 0;
       return;
     }
@@ -279,7 +304,7 @@ export default function EscortAvailability() {
     const myRole = type === 'request' ? 'patient' : 'volunteer';
 
     if (!reqId || !availId) {
-      Alert.alert('Error', 'Could not find linked companion for this job.');
+      Alert.alert(t.error, t.linkedCompanionMissing);
       rejectTranslateX.value = 0;
       return;
     }
@@ -290,7 +315,7 @@ export default function EscortAvailability() {
       const details = rejectionReason === 'Other' ? rejectionDetails.trim() || 'No details provided' : null;
       const success = await rejectMatch(reqId, availId, myRole, rejectionReason, details, initiatorName);
       if (success) {
-        Alert.alert('Match Rejected', 'Thank you. The match has been rejected and will be reprocessed.');
+        Alert.alert(t.matchRejected, t.matchRejectedDescription);
         const path = type === 'availability' ? 'escort/availability/entries' : 'escort/request/entries';
         const jSnap = await getDoc(doc(db, path, jobId));
         if (jSnap.exists()) setJobData(jSnap.data());
@@ -298,11 +323,11 @@ export default function EscortAvailability() {
         setRejectionReason('');
         setRejectionDetails('');
       } else {
-        Alert.alert('Error', 'Failed to reject match. Please try again.');
+        Alert.alert(t.error, t.rejectMatchFailed);
       }
     } catch (error) {
       console.error('Error rejecting match:', error);
-      Alert.alert('Error', 'Failed to reject match. Please try again later.');
+      Alert.alert(t.error, t.rejectMatchFailed);
     } finally {
       setRejectionSubmitting(false);
       rejectTranslateX.value = 0;
@@ -310,11 +335,13 @@ export default function EscortAvailability() {
   };
 
   const formatDate = (value: Date) => value.toISOString().split('T')[0];
+  const formatFormDate = (value: Date) =>
+    value.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
   const formatTime = (value: Date) => value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
   const handleSubmit = async () => {
     if (!auth.currentUser) {
-      Alert.alert('Login Required', 'Please sign in first.');
+      Alert.alert(t.loginRequired, t.signInFirst);
       return;
     }
 
@@ -325,12 +352,12 @@ export default function EscortAvailability() {
     const userType = String(userData.userType || '');
     const canSubmitAvailability = role === 'admin' || userType === 'escort';
     if (!canSubmitAvailability) {
-      Alert.alert('Not Allowed', 'Only escort volunteer accounts can submit availability. Patients should submit escort requests instead.');
+      Alert.alert(t.notAllowed, t.volunteerAvailabilityOnly);
       return;
     }
 
     if (!location) {
-      Alert.alert('Location Required', 'Please select a location.');
+      Alert.alert(t.locationRequired, t.selectLocation);
       return;
     }
 
@@ -385,11 +412,11 @@ export default function EscortAvailability() {
       };
 
       checkMatchForAvailability(docRef.id, availData);
-      Alert.alert('Availability submitted', 'Thank you — your availability has been posted.');
+      Alert.alert(t.availabilitySubmitted, t.availabilityPosted);
       router.back();
     } catch (error) {
       console.error('Failed to submit availability:', error);
-      Alert.alert('Error', 'Failed to submit availability. Please try again later.');
+      Alert.alert(t.error, t.availabilitySubmitFailed);
     } finally {
       setSubmitting(false);
     }
@@ -409,17 +436,17 @@ export default function EscortAvailability() {
         <View style={[styles.iconCircle, { backgroundColor: theme.primaryGlow }]}>
           <Ionicons name="calendar-outline" size={32} color={theme.primary} />
         </View>
-        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>Volunteer Availability</Text>
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>{t.volunteerAvailabilityTitle}</Text>
         {userRating !== null && (
           <View style={styles.ratingRow}>
             <Ionicons name="star" size={16} color="#f59e0b" />
             <Text style={[styles.ratingText, { color: theme.text, fontSize: textSize - 2 }]}>
-              {userRating.toFixed(1)} ({ratingCount} reviews)
+              {userRating.toFixed(1)} ({formatReviewCount(ratingCount)})
             </Text>
           </View>
         )}
         <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 2 }]}>
-          Offer escort services to patients
+          {t.offerEscortServices}
         </Text>
       </View>
 
@@ -427,7 +454,7 @@ export default function EscortAvailability() {
         <View style={{ paddingHorizontal: 20 }}>
           <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2, marginBottom: 0 }]}>Assignment Overview</Text>
+              <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2, marginBottom: 0 }]}>{t.assignmentOverview}</Text>
               <View style={[styles.statusBadge, {
                 backgroundColor:
                   jobData?.status === 'confirmed' ? '#ecfdf5' :
@@ -441,7 +468,7 @@ export default function EscortAvailability() {
                       jobData?.status === 'matched' ? '#f59e0b' :
                         (jobData?.status === 'available' || jobData?.status === 'pending') ? '#ef4444' : '#94a3b8'
                 }}>
-                  {jobData?.status?.toUpperCase() || 'UNKNOWN'}
+                  {translateStatus(jobData?.status)}
                 </Text>
               </View>
             </View>
@@ -450,23 +477,23 @@ export default function EscortAvailability() {
               <View style={[styles.detailRow, { marginBottom: 15 }]}>
                 <Ionicons name="finger-print" size={20} color={theme.primary} />
                 <View>
-                  <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>REFERENCE ID</Text>
+                  <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.referenceId.toUpperCase()}</Text>
                   <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 3, fontFamily: 'Courier' }]}>{jobId}</Text>
                 </View>
               </View>
               <View style={styles.detailRow}>
                 <Ionicons name="location" size={20} color={theme.primary} />
                 <View>
-                  <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>LOCATION</Text>
-                  <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>{jobData?.location || jobData?.hospital || 'N/A'}</Text>
+                  <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.location.toUpperCase()}</Text>
+                  <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>{jobData?.location || jobData?.hospital || t.notAvailable}</Text>
                 </View>
               </View>
               <View style={[styles.detailRow, { marginTop: 15 }]}>
                 <Ionicons name="calendar" size={20} color={theme.primary} />
                 <View>
-                  <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>DATE & TIME</Text>
+                  <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.dateTime.toUpperCase()}</Text>
                   <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
-                    {jobData?.date} • {jobData?.fromTime || jobData?.time} - {jobData?.toTime || jobData?.endTime}
+                    {formatDateLabel(jobData?.date)} • {jobData?.fromTime || jobData?.time} - {jobData?.toTime || jobData?.endTime}
                   </Text>
                 </View>
               </View>
@@ -474,7 +501,7 @@ export default function EscortAvailability() {
                 <View style={[styles.detailRow, { marginTop: 15 }]}>
                   <Ionicons name="document-text" size={20} color={theme.primary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>NOTES</Text>
+                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.notesLabel.toUpperCase()}</Text>
                     <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>{jobData?.notes}</Text>
                   </View>
                 </View>
@@ -483,14 +510,14 @@ export default function EscortAvailability() {
 
             {type === 'availability' && jobData?.matchedRequestId && (
               <View style={[styles.detailBox, { marginTop: 16 }]}>
-                <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2, marginBottom: 14 }]}>Patient Details</Text>
+                <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2, marginBottom: 14 }]}>{t.patientDetails}</Text>
 
                 <View style={styles.detailRow}>
                   <Ionicons name="person" size={20} color={theme.primary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>PATIENT</Text>
+                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.patient.toUpperCase()}</Text>
                     <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
-                      {matchedRequestData?.caregiverName || matchedRequestData?.patientName || matchedRequestData?.userEmail || 'N/A'}
+                      {matchedRequestData?.caregiverName || matchedRequestData?.patientName || matchedRequestData?.userEmail || t.notAvailable}
                     </Text>
                   </View>
                 </View>
@@ -498,9 +525,9 @@ export default function EscortAvailability() {
                 <View style={[styles.detailRow, { marginTop: 12 }]}>
                   <Ionicons name="call" size={20} color={theme.primary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>CONTACT PHONE</Text>
+                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.phoneNumber.toUpperCase()}</Text>
                     <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
-                      {matchedRequestData?.contactPhone || 'N/A'}
+                      {matchedRequestData?.contactPhone || t.notAvailable}
                     </Text>
                   </View>
                 </View>
@@ -508,9 +535,9 @@ export default function EscortAvailability() {
                 <View style={[styles.detailRow, { marginTop: 12 }]}>
                   <Ionicons name="warning" size={20} color={theme.primary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>EMERGENCY CONTACT</Text>
+                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.emergencyContact.toUpperCase()}</Text>
                     <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
-                      {matchedRequestData?.emergencyContactPhone || 'N/A'}
+                      {matchedRequestData?.emergencyContactPhone || t.notAvailable}
                     </Text>
                   </View>
                 </View>
@@ -519,7 +546,7 @@ export default function EscortAvailability() {
                   <View style={[styles.detailRow, { marginTop: 12 }]}>
                     <Ionicons name="person-outline" size={20} color={theme.primary} />
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>AGE</Text>
+                      <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.age.toUpperCase()}</Text>
                       <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
                         {String(matchedRequestData.age)}
                       </Text>
@@ -531,7 +558,7 @@ export default function EscortAvailability() {
                   <View style={[styles.detailRow, { marginTop: 12 }]}>
                     <Ionicons name="ribbon" size={20} color={theme.primary} />
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>REQUIRED CERTIFICATION</Text>
+                      <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.requiredCertification.toUpperCase()}</Text>
                       <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
                         {matchedRequestData.requiredCertificationName}
                       </Text>
@@ -542,9 +569,9 @@ export default function EscortAvailability() {
                 <View style={[styles.detailRow, { marginTop: 12 }]}>
                   <Ionicons name="medkit" size={20} color={theme.primary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>MEDICAL DETAILS</Text>
+                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.medicalDetails.toUpperCase()}</Text>
                     <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
-                      {matchedRequestData?.medicalDetails || 'N/A'}
+                      {matchedRequestData?.medicalDetails || t.notAvailable}
                     </Text>
                   </View>
                 </View>
@@ -552,9 +579,9 @@ export default function EscortAvailability() {
                 <View style={[styles.detailRow, { marginTop: 12 }]}>
                   <Ionicons name="chatbox-ellipses" size={20} color={theme.primary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>APPOINTMENT INFO</Text>
+                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.appointmentInfo.toUpperCase()}</Text>
                     <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
-                      {matchedRequestData?.appointmentInfo || matchedRequestData?.appointmentReason || 'N/A'}
+                      {matchedRequestData?.appointmentInfo || matchedRequestData?.appointmentReason || t.notAvailable}
                     </Text>
                   </View>
                 </View>
@@ -562,9 +589,9 @@ export default function EscortAvailability() {
                 <View style={[styles.detailRow, { marginTop: 12 }]}>
                   <Ionicons name="document-text-outline" size={20} color={theme.primary} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>INSTRUCTIONS</Text>
+                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.instructions.toUpperCase()}</Text>
                     <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
-                      {matchedRequestData?.instructions || matchedRequestData?.additionalNotes || 'N/A'}
+                      {matchedRequestData?.instructions || matchedRequestData?.additionalNotes || t.notAvailable}
                     </Text>
                   </View>
                 </View>
@@ -575,11 +602,11 @@ export default function EscortAvailability() {
               <View style={{ marginTop: 40 }}>
                 {type === 'request' && (
                   <View style={[styles.detailBox, { marginBottom: 16 }]}>
-                    <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2, marginBottom: 14 }]}>Assigned Volunteer</Text>
+                    <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2, marginBottom: 14 }]}>{t.assignedVolunteer}</Text>
                     <View style={styles.detailRow}>
                       <Ionicons name="person-circle" size={20} color={theme.primary} />
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>VOLUNTEER</Text>
+                        <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.volunteer.toUpperCase()}</Text>
                         <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
                           {jobData?.matchedProviderName || matchedProviderData?.username || matchedProviderData?.email || 'N/A'}
                         </Text>
@@ -588,20 +615,20 @@ export default function EscortAvailability() {
                     <View style={[styles.detailRow, { marginTop: 12 }]}>
                       <Ionicons name="star" size={20} color={theme.primary} />
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>RATING</Text>
+                        <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.rating.toUpperCase()}</Text>
                         <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
                           {typeof matchedProviderData?.rating === 'number'
-                            ? `${matchedProviderData.rating.toFixed(1)} (${matchedProviderData?.ratingCount || 0} reviews)`
-                            : 'No ratings yet'}
+                            ? `${matchedProviderData.rating.toFixed(1)} (${formatReviewCount(matchedProviderData?.ratingCount || 0)})`
+                            : t.noRatingsYet}
                         </Text>
                       </View>
                     </View>
                     <View style={[styles.detailRow, { marginTop: 12 }]}>
                       <Ionicons name="ribbon" size={20} color={theme.primary} />
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>APPROVED CERTIFICATIONS</Text>
+                        <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.approvedCertifications.toUpperCase()}</Text>
                         <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 1 }]}>
-                          {matchedProviderCerts.length ? matchedProviderCerts.join(', ') : 'No approved certifications'}
+                          {matchedProviderCerts.length ? matchedProviderCerts.join(', ') : t.noApprovedCertifications}
                         </Text>
                       </View>
                     </View>
@@ -611,17 +638,17 @@ export default function EscortAvailability() {
                 {(type === 'request' ? jobData?.patientConfirmed : jobData?.volunteerConfirmed) ? (
                   <View style={styles.confirmedBox}>
                     <Ionicons name="time" size={32} color={theme.primary} />
-                    <Text style={{ fontWeight: '800', color: theme.text, fontSize: textSize - 2, marginTop: 10 }}>WAITING FOR COUNTERPART</Text>
+                    <Text style={{ fontWeight: '800', color: theme.text, fontSize: textSize - 2, marginTop: 10 }}>{t.waitingForCounterpart.toUpperCase()}</Text>
                     <Text style={{ fontSize: textSize - 3, color: theme.textDim, textAlign: 'center', marginTop: 5 }}>
-                      You have confirmed. Status will update once the other person slides to agree.
+                      {t.confirmWaitMessage}
                     </Text>
                   </View>
                 ) : (
                   <>
-                    <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5, textAlign: 'center', marginBottom: 20 }]}>Slide to Agree & Confirm Match</Text>
+                    <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5, textAlign: 'center', marginBottom: 20 }]}>{t.slideAgreeConfirm}</Text>
                     <View style={styles.sliderContainer}>
                       <Animated.View style={[styles.sliderTrack, animatedTrackStyle]}>
-                        <Text style={[styles.sliderHint, { color: theme.textDim, fontSize: textSize - 2 }]}>Confirming...</Text>
+                        <Text style={[styles.sliderHint, { color: theme.textDim, fontSize: textSize - 2 }]}>{t.confirming}</Text>
                       </Animated.View>
                       <GestureDetector gesture={panGesture}>
                         <Animated.View style={[styles.sliderKnob, animatedKnobStyle]}>
@@ -631,18 +658,18 @@ export default function EscortAvailability() {
                     </View>
 
                     <View style={{ marginTop: 24, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: theme.surface, borderRadius: 18, borderWidth: 1, borderColor: theme.border }}>
-                      <Text style={[styles.label, { color: theme.text, fontSize: textSize - 3, marginBottom: 10 }]}>Reject Match</Text>
+                      <Text style={[styles.label, { color: theme.text, fontSize: textSize - 3, marginBottom: 10 }]}>{t.rejectMatch}</Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                         {rejectionOptions.map((option) => (
                           <TouchableOpacity
-                            key={option}
-                            onPress={() => setRejectionReason(option)}
+                            key={option.value}
+                            onPress={() => setRejectionReason(option.value)}
                             style={[
                               styles.reasonChip,
-                              { backgroundColor: rejectionReason === option ? theme.primaryGlow : theme.unselectedTab, borderColor: rejectionReason === option ? theme.primary : theme.border },
+                              { backgroundColor: rejectionReason === option.value ? theme.primaryGlow : theme.unselectedTab, borderColor: rejectionReason === option.value ? theme.primary : theme.border },
                             ]}
                           >
-                            <Text style={{ color: theme.text, fontSize: textSize - 4 }}>{option}</Text>
+                            <Text style={{ color: theme.text, fontSize: textSize - 4 }}>{option.label}</Text>
                           </TouchableOpacity>
                         ))}
                       </View>
@@ -650,17 +677,17 @@ export default function EscortAvailability() {
                         <TextInput
                           value={rejectionDetails}
                           onChangeText={setRejectionDetails}
-                          placeholder="Enter rejection details"
+                          placeholder={t.enterRejectionDetails}
                           placeholderTextColor={theme.textDim}
                           style={[styles.textArea, { color: theme.text, borderColor: theme.border, backgroundColor: theme.unselectedTab }]}
                           multiline
                           numberOfLines={3}
                         />
                       )}
-                      <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5, textAlign: 'center', marginTop: 12, marginBottom: 8 }]}>Slide to Reject Match</Text>
+                      <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5, textAlign: 'center', marginTop: 12, marginBottom: 8 }]}>{t.slideRejectMatch}</Text>
                       <View style={styles.sliderContainer}> 
                         <Animated.View style={[styles.sliderTrack, rejectTrackStyle]}>
-                          <Text style={[styles.sliderHint, { color: theme.textDim, fontSize: textSize - 2 }]}>Rejecting...</Text>
+                          <Text style={[styles.sliderHint, { color: theme.textDim, fontSize: textSize - 2 }]}>{t.rejecting}</Text>
                         </Animated.View>
                         <GestureDetector gesture={rejectPanGesture}>
                           <Animated.View style={[styles.sliderKnob, rejectKnobStyle]}>
@@ -679,16 +706,16 @@ export default function EscortAvailability() {
                 {(type === 'request' ? jobData?.patientCompleted : jobData?.volunteerCompleted) ? (
                   <View style={styles.confirmedBox}>
                     <Ionicons name="time" size={32} color={theme.primary} />
-                    <Text style={{ fontWeight: '800', color: theme.text, fontSize: textSize - 2, marginTop: 10 }}>WAITING FOR COUNTERPART</Text>
+                    <Text style={{ fontWeight: '800', color: theme.text, fontSize: textSize - 2, marginTop: 10 }}>{t.waitingForCounterpart.toUpperCase()}</Text>
                     <Text style={{ fontSize: textSize - 3, color: theme.textDim, textAlign: 'center', marginTop: 5 }}>
-                      You have ended the job. Status will update once the other person confirms completion.
+                      {t.completeWaitMessage}
                     </Text>
                   </View>
                 ) : (
                   <>
                     {type === 'request' && (
                       <>
-                        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5, textAlign: 'center', marginBottom: 10 }]}>Rate your Experience</Text>
+                        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5, textAlign: 'center', marginBottom: 10 }]}>{t.rateYourExperience}</Text>
                         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, marginBottom: 30 }}>
                           {[1, 2, 3, 4, 5].map(v => (
                             <TouchableOpacity key={v} onPress={() => setSelectedRating(v)}>
@@ -699,10 +726,10 @@ export default function EscortAvailability() {
                       </>
                     )}
 
-                    <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5, textAlign: 'center', marginBottom: 20 }]}>Slide to End Job</Text>
+                    <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5, textAlign: 'center', marginBottom: 20 }]}>{t.slideEndJob}</Text>
                     <View style={styles.sliderContainer}>
                       <Animated.View style={[styles.sliderTrack, animatedTrackStyle]}>
-                        <Text style={[styles.sliderHint, { color: theme.textDim, fontSize: textSize - 2 }]}>Ending Job...</Text>
+                        <Text style={[styles.sliderHint, { color: theme.textDim, fontSize: textSize - 2 }]}>{t.endingJob}</Text>
                       </Animated.View>
                       <GestureDetector gesture={panGesture}>
                         <Animated.View style={[styles.sliderKnob, animatedKnobStyle]}>
@@ -718,9 +745,9 @@ export default function EscortAvailability() {
             {jobData?.status === 'completed' && (
               <View style={[styles.confirmedBox, { backgroundColor: '#f1f5f9' }]}>
                 <Ionicons name="flag" size={40} color="#64748b" />
-                <Text style={{ fontWeight: '800', color: '#334155', fontSize: textSize - 2, marginTop: 10 }}>ASSIGNMENT COMPLETED</Text>
+                <Text style={{ fontWeight: '800', color: '#334155', fontSize: textSize - 2, marginTop: 10 }}>{t.assignmentCompleted.toUpperCase()}</Text>
                 <Text style={{ fontSize: textSize - 3, color: '#64748b', textAlign: 'center', marginTop: 5 }}>
-                  Thank you for using TwinXCare. This case is now closed.
+                  {t.caseClosed}
                 </Text>
               </View>
             )}
@@ -729,16 +756,16 @@ export default function EscortAvailability() {
       ) : (
         <>
           <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
-            <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>Service Schedule</Text>
+            <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>{t.serviceSchedule}</Text>
 
             <View style={styles.inputWrapper}>
-              <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Escort Date</Text>
+              <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.escortDate}</Text>
               <TouchableOpacity
                 onPress={() => setShowDatePicker(true)}
                 style={[styles.datePicker, { backgroundColor: '#F1F5F9' }]}
               >
                 <Ionicons name="calendar-outline" size={20} color={theme.primary} style={{ marginRight: 10 }} />
-                <Text style={[styles.dateText, { color: theme.text, fontSize: textSize - 1 }]}>{formatDate(date)}</Text>
+                <Text style={[styles.dateText, { color: theme.text, fontSize: textSize - 1 }]}>{formatFormDate(date)}</Text>
               </TouchableOpacity>
             </View>
 
@@ -757,7 +784,7 @@ export default function EscortAvailability() {
 
             <View style={[styles.formRow, { gap: 12 }]}>
               <View style={styles.inputWrapper}>
-                <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Available From</Text>
+                <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.availableFrom}</Text>
                 <TouchableOpacity
                   onPress={() => setShowFromPicker(true)}
                   style={[styles.timePicker, { backgroundColor: '#F1F5F9' }]}
@@ -767,7 +794,7 @@ export default function EscortAvailability() {
                 </TouchableOpacity>
               </View>
               <View style={styles.inputWrapper}>
-                <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Available Until</Text>
+                <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.availableUntil}</Text>
                 <TouchableOpacity
                   onPress={() => setShowToPicker(true)}
                   style={[styles.timePicker, { backgroundColor: '#F1F5F9' }]}
@@ -808,12 +835,12 @@ export default function EscortAvailability() {
           </View>
 
           <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
-            <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>Volunteer Details</Text>
+            <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2 }]}>{t.volunteerDetails}</Text>
 
             <View style={styles.inputWrapper}>
               <LocationAutocomplete
-                label="Location"
-                placeholder="Hospital, area, or facility"
+                label={t.location}
+                placeholder={t.hospitalAreaFacility}
                 value={location}
                 onChangeText={setLocation}
                 onLocationSelected={setLocationCoordinates}
@@ -824,7 +851,7 @@ export default function EscortAvailability() {
 
             <View style={styles.formRow}>
               <View style={[styles.inputWrapper, { flex: 1, marginRight: 12 }]}>
-                <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Max location radius travelled (KM)</Text>
+                <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.maxLocationRadius}</Text>
                 <TextInput
                   style={[styles.input, { color: theme.text, fontSize: textSize - 1 }]}
                   placeholder="5"
@@ -834,10 +861,10 @@ export default function EscortAvailability() {
                 />
               </View>
               <View style={[styles.inputWrapper, { flex: 1.2 }]}>
-                <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Contact Phone</Text>
+                <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>{t.phoneNumber}</Text>
                 <TextInput
                   style={[styles.input, { color: theme.text, fontSize: textSize - 1 }]}
-                  placeholder="Your active number"
+                  placeholder={t.yourActiveNumber}
                   placeholderTextColor="#94a3b8"
                   value={contactPhone}
                   onChangeText={setContactPhone}
@@ -857,17 +884,17 @@ export default function EscortAvailability() {
               activeOpacity={0.8}
             >
               <Text style={[styles.submitText, { color: submitting ? '#94B3B8' : theme.primary, fontSize: textSize }]}>
-                {submitting ? 'Registering...' : 'Register Availability'}
+                {submitting ? t.registering : t.registerAvailability}
               </Text>
               {!submitting && <Ionicons name="checkmark-circle-outline" size={20} color={theme.primary} style={{ marginLeft: 8 }} />}
             </TouchableOpacity>
           </View>
 
           <View style={{ paddingHorizontal: 20, marginTop: 10 }}>
-            <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2, marginLeft: 10 }]}>Recent Slots</Text>
+            <Text style={[styles.cardHeading, { color: theme.text, fontSize: textSize + 2, marginLeft: 10 }]}>{t.recentSlots}</Text>
             {mySlots.length === 0 ? (
               <View style={[styles.emptyInline, { backgroundColor: theme.surface }]}>
-                <Text style={{ color: theme.textDim, fontSize: textSize - 2 }}>No slots yet.</Text>
+                <Text style={{ color: theme.textDim, fontSize: textSize - 2 }}>{t.noSlotsYet}</Text>
               </View>
             ) : (
               mySlots.map(slot => (
@@ -877,9 +904,9 @@ export default function EscortAvailability() {
                   onPress={() => router.setParams({ jobId: slot.id, type: 'availability' })}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.slotTitle, { color: theme.text, fontSize: textSize - 2 }]}>{slot.location || 'No Location'}</Text>
-                    <Text style={[styles.slotSub, { color: theme.textDim, fontSize: textSize - 6, marginTop: 4 }]}>ID: {slot.id}</Text>
-                    <Text style={[styles.slotSub, { color: theme.textDim, fontSize: textSize - 4 }]}>{slot.date} • {slot.fromTime}</Text>
+                    <Text style={[styles.slotTitle, { color: theme.text, fontSize: textSize - 2 }]}>{slot.location || t.noLocation}</Text>
+                    <Text style={[styles.slotSub, { color: theme.textDim, fontSize: textSize - 6, marginTop: 4 }]}>{t.referenceId}: {slot.id}</Text>
+                    <Text style={[styles.slotSub, { color: theme.textDim, fontSize: textSize - 4 }]}>{formatDateLabel(slot.date)} • {slot.fromTime}</Text>
                     {slot.notes ? <Text style={[styles.slotSub, { color: theme.textDim, fontSize: textSize - 4, fontStyle: 'italic' }]} numberOfLines={1}>{slot.notes}</Text> : null}
                   </View>
                   <View style={[styles.statusTag, {
@@ -895,7 +922,7 @@ export default function EscortAvailability() {
                           slot.status === 'matched' ? '#f59e0b' :
                             (slot.status === 'available' || slot.status === 'pending') ? '#ef4444' : '#94a3b8'
                     }}>
-                      {slot.status.toUpperCase()}
+                      {translateStatus(slot.status)}
                     </Text>
                   </View>
                 </TouchableOpacity>

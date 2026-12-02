@@ -1,4 +1,5 @@
 import { IconSymbol } from '@/components/ui/IconSymbol';
+import { useAIAssistant } from '@/contexts/AIAssistantContext';
 import { useAccessibility } from '@/contexts/AccessibilityContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
@@ -6,17 +7,38 @@ import { auth, db } from '@/firebase/firebase';
 import { getFontSizeValue } from '@/utils/fontSizes';
 import { homeTranslations } from '@/utils/translations';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { GoogleGenAI } from '@google/genai';
-import { useFocusEffect } from '@react-navigation/native';
-import { Tabs, useRouter } from 'expo-router';
+import { useFocusEffect, Tabs, useRouter } from 'expo-router';
 import { doc, getDoc } from 'firebase/firestore';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, Keyboard, PanResponder, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { aiExploreFilterControl } from './explore';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const ai = new GoogleGenAI({ apiKey: process.env.GENAI_API_KEY || process.env.EXPO_PUBLIC_GEMINI_API_KEY || 'demo-key' });
+const allowedRoutes = ['/profile', '/helpdocs', '/settings', '/explore', '/delivery', '/index'] as const;
+type AssistantRoute = typeof allowedRoutes[number];
+type AssistantAction =
+  | { type: 'navigate'; route: AssistantRoute }
+  | { type: 'search'; query: string }
+  | null;
+type AssistantResponse = { answer: string; action: AssistantAction };
+
+function isAssistantResponse(value: unknown): value is AssistantResponse {
+  if (!value || typeof value !== 'object' || !('answer' in value) || typeof value.answer !== 'string') {
+    return false;
+  }
+  if (!('action' in value)) return false;
+  const action = value.action;
+  if (action === null) return true;
+  if (!action || typeof action !== 'object' || !('type' in action)) return false;
+  if (action.type === 'navigate') {
+    return 'route' in action &&
+      typeof action.route === 'string' &&
+      allowedRoutes.some((route) => route === action.route);
+  }
+  return action.type === 'search' &&
+    'query' in action &&
+    typeof action.query === 'string';
+}
 
 function TabLayout({ onHeaderSwipe }: { onHeaderSwipe?: () => void }) {
   const { lang } = useLanguage();
@@ -97,7 +119,7 @@ function TabLayout({ onHeaderSwipe }: { onHeaderSwipe?: () => void }) {
                 }}
               >
                 {profileUser ? (
-                  <Text style={{ color: theme.background, fontWeight: 'bold', fontSize: Math.max(18, textSize - 2) }}>
+                  <Text style={{ color: theme.background, fontWeight: 'bold', fontSize: 26}}>
                     {typeof profileUser === 'string' && profileUser.length > 0
                       ? profileUser.includes('@')
                         ? profileUser.split('@')[0].charAt(0).toUpperCase()
@@ -106,7 +128,7 @@ function TabLayout({ onHeaderSwipe }: { onHeaderSwipe?: () => void }) {
                   </Text>
                 ) : (
                   <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#e2e8f0', justifyContent: 'center', alignItems: 'center' }}>
-                    <Text style={{ color: '#64748b', fontWeight: '800', fontSize: 16 }}>?</Text>
+                    <Text style={{ color: '#64748b', fontWeight: '800', fontSize: Math.max(14, textSize - 6) }}>?</Text>
                   </View>
                 )}
               </TouchableOpacity>
@@ -120,18 +142,18 @@ function TabLayout({ onHeaderSwipe }: { onHeaderSwipe?: () => void }) {
         tabBarActiveTintColor: theme.primary,
         tabBarInactiveTintColor: theme.unselected,
         tabBarStyle: {
-          height: Platform.OS === 'ios' ? 100 : 105,
+          height: Math.max(Platform.OS === 'ios' ? 100 : 105, textSize + 80),
           paddingBottom: Platform.OS === 'ios' ? 25 : 30,
           paddingTop: Platform.OS === 'ios' ? 15 : 10,
           backgroundColor: theme.background,
         },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: t.home, tabBarIcon: ({ color }) => <IconSymbol name="house.fill" size={32} color={color} />, tabBarLabel: ({ color }) => <Text style={{ color, fontSize: Math.max(11, textSize - 8) }}>{t.home}</Text> }} />
-      <Tabs.Screen name="explore" options={{ title: t.equipment, tabBarIcon: ({ color }) => <MaterialCommunityIcons name="hospital-box" size={32} color={color} />, tabBarLabel: ({ color }) => <Text style={{ color, fontSize: Math.max(11, textSize - 8) }}>{t.equipment}</Text> }} />
-      <Tabs.Screen name="services" options={{ title: t.escort, tabBarIcon: ({ color }) => <MaterialCommunityIcons name="car-side" size={32} color={color} />, tabBarLabel: ({ color }) => <Text style={{ color, fontSize: Math.max(11, textSize - 8) }}>{t.escort}</Text> }} />
-      <Tabs.Screen name="delivery" options={{ title: t.delivery, tabBarIcon: ({ color }) => <MaterialCommunityIcons name="car" size={32} color={color} />, tabBarLabel: ({ color }) => <Text style={{ color, fontSize: Math.max(11, textSize - 8) }}>{t.delivery}</Text> }} />
-      <Tabs.Screen name="settings" options={{ title: t.settings, tabBarIcon: ({ color }) => <MaterialCommunityIcons name="cog" size={32} color={color} />, tabBarLabel: ({ color }) => <Text style={{ color, fontSize: Math.max(11, textSize - 8) }}>{t.settings}</Text> }} />
+      <Tabs.Screen name="index" options={{ title: t.home, tabBarIcon: ({ focused }) => <IconSymbol name="house.fill" size={32} color={focused ? theme.primary : theme.unselected} />, tabBarLabel: ({ focused }) => <Text style={{ color: focused ? theme.primary : theme.unselected, fontSize: Math.max(11, textSize - 8) }}>{t.home}</Text> }} />
+      <Tabs.Screen name="explore" options={{ title: t.equipment, tabBarIcon: ({ focused }) => <MaterialCommunityIcons name="hospital-box" size={32} color={focused ? theme.primary : theme.unselected} />, tabBarLabel: ({ focused }) => <Text style={{ color: focused ? theme.primary : theme.unselected, fontSize: Math.max(11, textSize - 8) }}>{t.equipment}</Text> }} />
+      {/* <Tabs.Screen name="services" options={{ title: t.escort, tabBarIcon: ({ focused }) => <MaterialCommunityIcons name="car-side" size={32} color={focused ? theme.primary : theme.unselected} />, tabBarLabel: ({ focused }) => <Text style={{ color: focused ? theme.primary : theme.unselected, fontSize: Math.max(11, textSize - 8) }}>{t.escort}</Text> }} /> */}
+      <Tabs.Screen name="delivery" options={{ title: t.delivery, tabBarIcon: ({ focused }) => <MaterialCommunityIcons name="car" size={32} color={focused ? theme.primary : theme.unselected} />, tabBarLabel: ({ focused }) => <Text style={{ color: focused ? theme.primary : theme.unselected, fontSize: Math.max(11, textSize - 8) }}>{t.delivery}</Text> }} />
+      <Tabs.Screen name="settings" options={{ title: t.settings, tabBarIcon: ({ focused }) => <MaterialCommunityIcons name="cog" size={32} color={focused ? theme.primary : theme.unselected} />, tabBarLabel: ({ focused }) => <Text style={{ color: focused ? theme.primary : theme.unselected, fontSize: Math.max(11, textSize - 8) }}>{t.settings}</Text> }} />
     </Tabs>
   );
 }
@@ -165,6 +187,8 @@ function AIOverlay({
   onAIClick: () => void;
   onCloseAIMode: () => void;
 }) {
+  const { lang } = useLanguage();
+  const t = homeTranslations[lang];
   const { fontSize } = useAccessibility();
   const textSize = getFontSizeValue(fontSize);
   const insets = useSafeAreaInsets();
@@ -313,7 +337,7 @@ function AIOverlay({
       >
         <Animated.View
           style={{
-            ...StyleSheet.absoluteFillObject,
+            ...StyleSheet.absoluteFill,
             borderRadius: 28,
             backgroundColor: glintColor,
             opacity: 0.42,
@@ -332,7 +356,7 @@ function AIOverlay({
             left: 108,
             top: 6,
             right: 8,
-            height: 36,
+            height: Math.max(36, textSize + 16),
             opacity: slideAnim,
             backgroundColor: 'rgba(255,255,255,0.08)',
             borderRadius: 24,
@@ -350,13 +374,13 @@ function AIOverlay({
                 style={{
                   flex: 1,
                   color: '#fff',
-                  fontSize: 14,
+                  fontSize: textSize - 4,
                   paddingVertical: 8,
                   paddingHorizontal: 6,
                   marginRight: 6,
                   backgroundColor: 'transparent',
                 }}
-                placeholder="Ask..."
+                placeholder={t.askAssistant}
                 placeholderTextColor="#eee"
                 value={aiInput}
                 onChangeText={setAiInput}
@@ -397,7 +421,7 @@ function AIOverlay({
           </TouchableOpacity>
           {!replyCollapsed && (
             <ScrollView contentContainerStyle={{ alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center' }}>{aiResponse}</Text>
+              <Text style={{ color: '#fff', fontSize: textSize - 2, textAlign: 'center' }}>{aiResponse}</Text>
             </ScrollView>
           )}
         </Animated.View>
@@ -409,6 +433,9 @@ function AIOverlay({
 export default function RootLayout() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { openRequestId, consumeOpenRequest } = useAIAssistant();
+  const { lang } = useLanguage();
+  const t = homeTranslations[lang];
   const [aiMode, setAIMode] = useState(false);
   const [aiInput, setAiInput] = useState('');
   const [aiResponse, setAiResponse] = useState('');
@@ -417,38 +444,35 @@ export default function RootLayout() {
   const slideAnim = useRef(new Animated.Value(0)).current;
 
   const toggleAIMode = useCallback(() => setAIMode((value) => !value), []);
-  const allowedRoutes = ['/profile', '/helpdocs', '/settings', '/explore', '/delivery', '/index'];
+  useEffect(() => {
+    if (openRequestId === null) return;
+    consumeOpenRequest(openRequestId);
+    setAIMode(true);
+    setShowAiInput(true);
+    Animated.timing(slideAnim, {
+      toValue: 1,
+      duration: 350,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [consumeOpenRequest, openRequestId, slideAnim]);
 
-  const handleAICommand = useCallback((responseTextOrRoute: string) => {
-    const searchActionMatch = responseTextOrRoute.match(/ACTION:search:(.*)/i);
-    if (searchActionMatch && typeof aiExploreFilterControl.setSearch === 'function') {
-      aiExploreFilterControl.setSearch(searchActionMatch[1].trim());
-      router.push('/explore');
+  const handleAIAction = useCallback((action: AssistantAction) => {
+    if (!action) return;
+    if (action.type === 'search') {
+      const query = action.query.trim();
+      if (!query) return;
+      router.push({ pathname: '/explore', params: { search: query } });
       return;
     }
 
-    if (typeof responseTextOrRoute === 'string' && responseTextOrRoute.startsWith('/') && allowedRoutes.includes(responseTextOrRoute)) {
-      router.push(responseTextOrRoute as any);
-      return;
-    }
-
-    const lower = responseTextOrRoute.toLowerCase();
-    const routeKeywords = [
-      { keywords: ['profile', 'user profile'], route: '/profile' },
-      { keywords: ['helpdocs', 'help docs', 'support'], route: '/helpdocs' },
-      { keywords: ['settings', 'app settings'], route: '/settings' },
-      { keywords: ['explore', 'equipment'], route: '/explore' },
-      { keywords: ['delivery'], route: '/delivery' },
-      { keywords: ['home', 'index', 'main page'], route: '/index' },
-    ];
-
-    for (const { keywords, route } of routeKeywords) {
-      for (const keyword of keywords) {
-        if (lower.includes(`go to ${keyword}`) || lower.includes(`open ${keyword}`) || lower.includes(keyword)) {
-          router.push(route as any);
-          return;
-        }
-      }
+    switch (action.route) {
+      case '/profile': router.push('/profile'); break;
+      case '/helpdocs': router.push('/helpdocs'); break;
+      case '/settings': router.push('/settings'); break;
+      case '/explore': router.push('/explore'); break;
+      case '/delivery': router.push('/delivery'); break;
+      case '/index': router.push('/(tabs)'); break;
     }
   }, [router]);
 
@@ -457,58 +481,62 @@ export default function RootLayout() {
     try {
       const prompt = aiInput.trim();
       if (!prompt) {
-        setAiResponse('Please type a request such as “open settings” or “search wheelchair”.');
-        setLoading(false);
+        setAiResponse(t.aiEmptyPrompt);
         return;
       }
 
-      const lower = prompt.toLowerCase();
-      if (lower.includes('search') || lower.includes('find') || lower.includes('look for')) {
-        const match = prompt.match(/(?:search|find|look for)\s+(.+)/i);
-        const keywords = match?.[1]?.trim() || prompt;
-        setAiResponse(`Search request prepared for: ${keywords}`);
-        handleAICommand(`ACTION:search:${keywords}`);
-      } else {
-        const systemPrompt = 'You are a helpful assistant for a medical equipment rental app. For equipment requests reply ACTION:search:{keywords}. For navigation reply /route. If unrelated, reply a short helpful message.';
-        const userMessage = `${systemPrompt}\n\nUser: ${prompt}`;
-        const apiKey = process.env.GENAI_API_KEY || process.env.EXPO_PUBLIC_GEMINI_API_KEY;
-        let reply = '';
-
-        if (apiKey && apiKey !== 'demo-key') {
-          const res = await ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: [{ role: 'user', parts: [{ text: userMessage }] }],
-          });
-          reply = res?.candidates?.[0]?.content?.parts?.[0]?.text ?? 'No response';
-        } else {
-          reply = prompt.toLowerCase().includes('profile')
-            ? '/profile'
-            : prompt.toLowerCase().includes('settings')
-              ? '/settings'
-              : prompt.toLowerCase().includes('help') || prompt.toLowerCase().includes('support')
-                ? '/helpdocs'
-                : prompt.toLowerCase().includes('equipment') || prompt.toLowerCase().includes('explore')
-                  ? '/explore'
-                  : prompt.toLowerCase().includes('delivery')
-                    ? '/delivery'
-                    : prompt.toLowerCase().includes('home') || prompt.toLowerCase().includes('main')
-                      ? '/index'
-                      : 'I can help you navigate the app or search the catalog. Try “open settings” or “search wheelchair”.';
-        }
-
-        if (/^ACTION:search:/i.test(reply) || reply.trim() === 'NONE' || allowedRoutes.includes(reply.trim())) {
-          setAiResponse(reply.trim() === 'NONE' ? 'No matching action found.' : `Action received: ${reply}`);
-        } else {
-          setAiResponse(reply);
-        }
-        handleAICommand(reply);
+      const user = auth.currentUser;
+      if (!user) {
+        setAiResponse(t.aiSignInRequired);
+        return;
       }
+
+      const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/$/, '');
+      const apiUrl = apiBaseUrl
+        ? `${apiBaseUrl}/api/ai-assistant`
+        : Platform.OS === 'web'
+          ? '/api/ai-assistant'
+          : null;
+      if (!apiUrl) {
+        setAiResponse(t.aiServiceUnavailable);
+        return;
+      }
+
+      const idToken = await user.getIdToken();
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ prompt, language: lang }),
+      });
+      const result: unknown = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        setAiResponse(
+          response.status === 401
+            ? t.aiSignInRequired
+            : response.status === 503
+              ? t.aiServiceUnavailable
+              : t.aiRequestFailed,
+        );
+        return;
+      }
+      if (!isAssistantResponse(result)) {
+        setAiResponse(t.aiRequestFailed);
+        return;
+      }
+
+      setAiResponse(result.answer);
+      handleAIAction(result.action);
     } catch (error) {
-      setAiResponse('Error: ' + (error as Error).message);
+      console.error('AI assistant request failed:', error);
+      setAiResponse(t.aiRequestFailed);
     } finally {
       setLoading(false);
     }
-  }, [aiInput, handleAICommand]);
+  }, [aiInput, handleAIAction, lang, t.aiEmptyPrompt, t.aiRequestFailed, t.aiServiceUnavailable, t.aiSignInRequired]);
 
   const handleAIFloatingIslandClick = () => {
     setShowAiInput((prev) => {

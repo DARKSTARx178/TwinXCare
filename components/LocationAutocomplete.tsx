@@ -1,4 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
@@ -99,10 +103,15 @@ export default function LocationAutocomplete({
     value,
     onChangeText,
     onLocationSelected,
-    placeholder = 'Search address',
+    placeholder: customPlaceholder,
     disabled = false,
     theme,
 }: Props) {
+    const { lang } = useLanguage();
+    const { fontSize } = useAccessibility();
+    const textSize = getFontSizeValue(fontSize);
+    const t = homeTranslations[lang];
+    const placeholder = customPlaceholder || t.searchAddress;
     const [suggestions, setSuggestions] = useState<GeoapifyResult[]>([]);
     const [selectedLocation, setSelectedLocation] = useState<SelectedLocation | null>(null);
     const [loading, setLoading] = useState(false);
@@ -172,7 +181,7 @@ export default function LocationAutocomplete({
 
     return (
         <View style={styles.wrapper}>
-            <Text style={[styles.label, { color: theme.textDim }]}>{label}</Text>
+            <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{label}</Text>
             <View style={[styles.inputContainer, { borderColor: theme.border }]}>
                 <Ionicons name="location-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
                 <TextInput
@@ -180,7 +189,7 @@ export default function LocationAutocomplete({
                     placeholderTextColor="#94a3b8"
                     value={value}
                     onChangeText={handleTextChange}
-                    style={[styles.input, { color: theme.text }]}
+                    style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
                     multiline
                     editable={!disabled}
                 />
@@ -188,8 +197,8 @@ export default function LocationAutocomplete({
             </View>
 
             {!hasGeoapifyConfig && (
-                <Text style={[styles.hintText, { color: theme.textDim }]}>
-                    Add EXPO_PUBLIC_GEOAPIFY_AUTOCOMPLETE_URL or EXPO_PUBLIC_GEOAPIFY_API_KEY in .env.local.
+                <Text style={[styles.hintText, { color: theme.textDim, fontSize: textSize - 4 }]}>
+                    {t.addressSuggestionsUnavailable}
                 </Text>
             )}
 
@@ -206,7 +215,7 @@ export default function LocationAutocomplete({
                                 onPress={() => selectSuggestion(item)}
                             >
                                 <Ionicons name="navigate-outline" size={16} color={theme.primary} />
-                                <Text style={[styles.suggestionText, { color: theme.text }]} numberOfLines={2}>{address}</Text>
+                                <Text style={[styles.suggestionText, { color: theme.text, fontSize: textSize - 4 }]}>{address}</Text>
                             </TouchableOpacity>
                         );
                     })}
@@ -218,7 +227,7 @@ export default function LocationAutocomplete({
                     <Image source={{ uri: mapUrl }} style={styles.mapImage} />
                     <View style={styles.mapBadge}>
                         <Ionicons name="pin" size={13} color="#fff" />
-                        <Text style={styles.mapBadgeText}>Selected location</Text>
+                        <Text style={[styles.mapBadgeText, { fontSize: textSize - 6 }]}>{t.selectedLocation}</Text>
                     </View>
                 </View>
             )}

@@ -4,17 +4,14 @@ import { ThemeContext } from '@/contexts/ThemeContext';
 import app from '@/firebase/firebase';
 import { EquipmentStockLocation, getNearestStockLocation, getTotalEquipmentStock, normalizeEquipmentLocations } from '@/utils/equipmentStock';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { normalizeRemoteImageUrl } from '@/utils/imageUrl';
 import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { collection, getDocs, getFirestore } from 'firebase/firestore';
 import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { Dimensions, FlatList, Image, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-
-export const aiExploreFilterControl = {
-  setSearch: (_value: string) => {},
-};
 
 interface EquipmentItem {
   docId: string;
@@ -47,6 +44,7 @@ export interface ServiceItem {
 export default function Explore() {
   const { lang } = useLanguage();
   const t = homeTranslations[lang];
+  const { search: searchParam } = useLocalSearchParams<{ search?: string }>();
   const { fontSize } = useAccessibility();
   const textSize = getFontSizeValue(fontSize);
 
@@ -63,11 +61,8 @@ export default function Explore() {
   const [filterValue, setFilterValue] = useState<string>('all');
 
   useEffect(() => {
-    aiExploreFilterControl.setSearch = setSearch;
-    return () => {
-      aiExploreFilterControl.setSearch = () => {};
-    };
-  }, []);
+    if (typeof searchParam === 'string') setSearch(searchParam);
+  }, [searchParam]);
   const [showFilterMenu, setShowFilterMenu] = useState(false);
 
   const router = useRouter();
@@ -78,10 +73,7 @@ export default function Explore() {
   const db = getFirestore(app);
 
   const convertGoogleDriveLink = useCallback((link: string) => {
-    if (!link) return 'https://images.unsplash.com/photo-1576091160550-217359f49f4c?auto=format&fit=crop&q=80&w=200';
-    const match = link.match(/\/d\/(.*?)\//);
-    if (match && match[1]) return `https://drive.google.com/uc?export=view&id=${match[1]}`;
-    return link;
+    return normalizeRemoteImageUrl(link) || 'https://images.unsplash.com/photo-1576091160550-217359f49f4c?auto=format&fit=crop&q=80&w=200';
   }, []);
 
   const fetchEquipment = useCallback(async () => {
@@ -236,7 +228,7 @@ export default function Explore() {
           </View>
         </View>
         <View style={styles.cardContent}>
-          <Text style={[styles.itemName, { color: theme.text, fontSize: textSize - 2 }]} numberOfLines={1}>{item.name}</Text>
+          <Text style={[styles.itemName, { color: theme.text, fontSize: textSize - 2 }]}>{item.name}</Text>
           <Text style={[styles.itemBrand, { color: theme.textDim, fontSize: textSize - 5 }]} numberOfLines={1}>
             {isEquipment ? item.brand : item.company}
           </Text>
@@ -268,9 +260,6 @@ export default function Explore() {
         ListHeaderComponent={
           <View style={styles.headerArea}>
             <Text style={[styles.screenTitle, { color: theme.text, fontSize: textSize + 16 }]}>{t.equipment}</Text>
-            <Text style={[styles.screenSubtitle, { color: theme.textDim, fontSize: textSize - 3 }]}>
-              {t.exploreDesc}
-            </Text>
 
             <View style={[styles.searchBox, { backgroundColor: theme.unselectedTab }]}>
               <Ionicons name="search" size={20} color={theme.textDim} />
@@ -289,7 +278,7 @@ export default function Explore() {
               </TouchableOpacity>
             </View>
 
-            <View style={[styles.tabContainer, { backgroundColor: theme.unselectedTab }]}>
+            {/*<View style={[styles.tabContainer, { backgroundColor: theme.unselectedTab }]}>
               <TouchableOpacity
                 style={[styles.tab, viewMode === 'equipment' && { borderColor: theme.primary, borderWidth: 2, backgroundColor: theme.surface }]}
                 onPress={() => { setViewMode('equipment'); setFilterValue('all'); setShowFilterMenu(false); }}
@@ -304,7 +293,7 @@ export default function Explore() {
                 <Ionicons name="construct-outline" size={18} color={viewMode === 'services' ? theme.primary : theme.text} />
                 <Text style={[styles.tabText, { color: viewMode === 'services' ? theme.primary : theme.text, fontSize: textSize - 2 }]}>{t.services}</Text>
               </TouchableOpacity>
-            </View>
+            </View>*/}
 
             <View style={styles.sectionHeader}>
               <View style={{ flex: 1 }}>
@@ -362,7 +351,7 @@ export default function Explore() {
 const styles = StyleSheet.create({
   listContent: { paddingHorizontal: 20, paddingBottom: 100 },
   headerArea: { marginTop: 80, marginBottom: 20 },
-  screenTitle: { fontSize: 32, fontWeight: '900', letterSpacing: -0.5 },
+  screenTitle: { fontSize: 32, fontWeight: '900', letterSpacing: -0.5, marginBottom: 24 },
   screenSubtitle: { fontSize: 13, fontWeight: '600', marginTop: 4, marginBottom: 24 },
   searchBox: {
     flexDirection: 'row',
@@ -402,7 +391,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
     paddingHorizontal: 4,
   },
   resultsCount: { fontSize: 13, fontWeight: '800' },
@@ -430,6 +418,8 @@ const styles = StyleSheet.create({
   imageWrap: {
     width: '100%',
     aspectRatio: 1.1,
+    borderRadius: 18,
+    overflow: 'hidden',
   },
   cardImage: { width: '100%', height: '100%', resizeMode: 'cover' },
   priceTag: {

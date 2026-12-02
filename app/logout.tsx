@@ -1,49 +1,54 @@
+import { useAccessibility } from '@/contexts/AccessibilityContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
+import { getFontSizeValue } from '@/utils/fontSizes';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { signOut } from 'firebase/auth';
 import React, { useContext } from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { auth } from '../firebase/firebase';
 import { clearSessionStamp } from '@/utils/sessionSecurity';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { homeTranslations } from '@/utils/translations';
 
 const Logout: React.FC = () => {
   const router = useRouter();
   const { theme } = useContext(ThemeContext);
+  const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
+  const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
 
   const handleLogout = async () => {
     try {
       await clearSessionStamp();
       await signOut(auth);
-      Alert.alert('Signed Out', 'You have been successfully logged out.');
+      Alert.alert(t.signedOut, t.signedOutSuccessfully);
       router.replace('/login');
     } catch (error) {
       console.error('Error signing out:', error);
-      Alert.alert('Error', 'Failed to log out. Please try again.');
+      Alert.alert(t.error, t.logoutFailed);
     }
   };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={28} color={theme.text} />
-      </TouchableOpacity>
-
+      <ScrollView contentContainerStyle={styles.scrollContent}>
       <View style={styles.header}>
         <View style={[styles.iconCircle, { backgroundColor: '#fef2f2' }]}>
           <Ionicons name="log-out-outline" size={32} color="#ef4444" />
         </View>
-        <Text style={[styles.title, { color: theme.text }]}>Security Sign-out</Text>
-        <Text style={[styles.subtitle, { color: theme.textDim }]}>
-          Are you sure you want to end your current session?
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 2 }]}>{t.securitySignOut}</Text>
+        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 2 }]}>
+          {t.confirmEndSession}
         </Text>
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
         <Ionicons name="shield-checkmark-outline" size={48} color={theme.primary} style={{ marginBottom: 20 }} />
-        <Text style={[styles.cardTitle, { color: theme.text }]}>Safe & Secure</Text>
-        <Text style={[styles.cardSubtitle, { color: theme.textDim }]}>
-          Logging out will clear your active session. You&apos;ll need to sign back in to access your data.
+        <Text style={[styles.cardTitle, { color: theme.text, fontSize: textSize - 2 }]}>{t.safeAndSecure}</Text>
+        <Text style={[styles.cardSubtitle, { color: theme.textDim, fontSize: textSize - 4 }]}>
+          {t.logoutExplanation}
         </Text>
 
         <TouchableOpacity
@@ -51,7 +56,7 @@ const Logout: React.FC = () => {
           onPress={handleLogout}
           activeOpacity={0.8}
         >
-          <Text style={[styles.logoutBtnText, { color: '#ef4444' }]}>Confirm Logout</Text>
+          <Text style={[styles.logoutBtnText, { color: '#ef4444', fontSize: textSize - 2 }]}>{t.confirmLogout}</Text>
           <Ionicons name="log-out" size={20} color="#ef4444" style={{ marginLeft: 8 }} />
         </TouchableOpacity>
 
@@ -60,9 +65,13 @@ const Logout: React.FC = () => {
           onPress={() => router.back()}
           activeOpacity={0.6}
         >
-          <Text style={[styles.cancelBtnText, { color: theme.textDim }]}>Stay Logged In</Text>
+          <Text style={[styles.cancelBtnText, { color: theme.textDim, fontSize: textSize - 4 }]}>{t.stayLoggedIn}</Text>
         </TouchableOpacity>
       </View>
+      </ScrollView>
+      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <Ionicons name="arrow-back" size={28} color={theme.text} />
+      </TouchableOpacity>
     </View>
   );
 };
@@ -70,8 +79,13 @@ const Logout: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: 24,
+    paddingTop: 80,
+    paddingBottom: 24,
   },
   backButton: {
     position: "absolute",

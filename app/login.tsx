@@ -1,19 +1,23 @@
 import { useAccessibility } from "@/contexts/AccessibilityContext";
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from "@/contexts/ThemeContext";
 import { getFontSizeValue } from "@/utils/fontSizes";
 import { markSessionStarted } from "@/utils/sessionSecurity";
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import React, { useContext, useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { auth } from "../firebase/firebase";
 
 const Login: React.FC = () => {
   const router = useRouter();
   const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
   const { theme } = useContext(ThemeContext);
   const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -21,7 +25,7 @@ const Login: React.FC = () => {
   const handleLogin = async () => {
     setError("");
     if (!email || !password) {
-      setError("Please fill all fields.");
+      setError(t.fillAllFields);
       return;
     }
 
@@ -31,39 +35,36 @@ const Login: React.FC = () => {
       router.replace("/profile");
     } catch (e: any) {
       console.error("Login error:", e);
-      setError(e.message || "Login failed. Please try again.");
+      setError(t.loginFailed);
     }
   };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={28} color={theme.text} />
-      </TouchableOpacity>
-
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
         <View style={styles.logoCircle}>
           <Ionicons name="shield-checkmark" size={40} color={theme.primary} />
         </View>
 
-        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>Welcome Back</Text>
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>{t.welcomeBack}</Text>
         <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 2 }]}>
-          Please sign in to your TwinXCare account
+          {t.signInToAccount}
         </Text>
 
         {error ? (
           <View style={styles.errorContainer}>
-            <Text style={styles.errorText}>{error}</Text>
+            <Text style={[styles.errorText, { fontSize: textSize - 3 }]}>{error}</Text>
           </View>
         ) : null}
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim }]}>Email Address</Text>
+          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.emailAddress}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="mail-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
-              style={[styles.input, { color: theme.text }]}
-              placeholder="admin@twinxcare.com"
+              style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
+              placeholder={t.emailAddress}
               placeholderTextColor="#94a3b8"
               autoCapitalize="none"
               keyboardType="email-address"
@@ -74,11 +75,11 @@ const Login: React.FC = () => {
         </View>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim }]}>Password</Text>
+          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.password}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="lock-closed-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
-              style={[styles.input, { color: theme.text }]}
+              style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
               placeholder="••••••••"
               placeholderTextColor="#94a3b8"
               secureTextEntry
@@ -93,15 +94,19 @@ const Login: React.FC = () => {
           onPress={handleLogin}
           activeOpacity={0.8}
         >
-          <Text style={[styles.buttonText, { fontSize: textSize, color: theme.primary }]}>Sign In</Text>
+          <Text style={[styles.buttonText, { fontSize: textSize, color: theme.primary }]}>{t.signIn}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => router.replace("/register")} style={styles.footerLink}>
-          <Text style={{ color: theme.textDim }}>
-            Don&apos;t have an account? <Text style={{ color: theme.primary, fontWeight: '700' }}>Register</Text>
+          <Text style={{ color: theme.textDim, fontSize: textSize - 4 }}>
+            {t.noAccountPrompt}{' '}<Text style={{ color: theme.primary, fontWeight: '700' }}>{t.register}</Text>
           </Text>
         </TouchableOpacity>
       </View>
+      </ScrollView>
+      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <Ionicons name="arrow-back" size={28} color={theme.text} />
+      </TouchableOpacity>
     </View>
   );
 };
@@ -109,8 +114,12 @@ const Login: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     paddingTop: 80,
     paddingHorizontal: 20,
+    paddingBottom: 24,
     justifyContent: 'center',
   },
   backButton: {

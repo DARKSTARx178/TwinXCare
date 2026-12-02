@@ -2,6 +2,8 @@ import { useAccessibility } from '@/contexts/AccessibilityContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { useTour } from '@/contexts/TourContext';
+import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { usePathname, useRouter } from 'expo-router';
 import React, { useContext, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -9,34 +11,36 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 const TOUR_STEPS = [
   {
     key: 'home',
-    title: 'Welcome to TwinXCare',
-    description: 'Start by exploring equipment and services from the home screen. Tap the cards to jump in.',
-    button: 'Next',
+    titleKey: 'tourWelcome',
+    descriptionKey: 'tourHomeDescription',
+    buttonKey: 'next',
   },
   {
     key: 'explore',
-    title: 'Book Equipment',
-    description: 'Search equipment, filter stock, and reserve devices for your care team.',
-    button: 'Next',
+    titleKey: 'tourEquipmentTitle',
+    descriptionKey: 'tourEquipmentDescription',
+    buttonKey: 'next',
   },
   {
     key: 'services',
-    title: 'Request an Escort',
-    description: 'Find volunteer escorts and submit a transport request from the services tab.',
-    button: 'Next',
+    titleKey: 'tourServicesTitle',
+    descriptionKey: 'tourServicesDescription',
+    buttonKey: 'next',
   },
   {
     key: 'escort',
-    title: 'Need Help Fast?',
-    description: 'Create a request or offer availability in the Escort section and track your status here.',
-    button: 'Finish',
+    titleKey: 'tourEscortTitle',
+    descriptionKey: 'tourEscortDescription',
+    buttonKey: 'finish',
   },
-];
+] as const;
 
 export default function TourOverlay() {
   const { theme } = useContext(ThemeContext);
   const { lang } = useLanguage();
+  const t = homeTranslations[lang];
   const { fontSize } = useAccessibility();
+  const textSize = getFontSizeValue(fontSize);
   const router = useRouter();
   const pathname = usePathname();
   const tour = useTour();
@@ -48,7 +52,9 @@ export default function TourOverlay() {
 
   const stepCount = visibleSteps.length;
   const progress = tourStep >= 0 ? ((tourStep + 1) / stepCount) : 0;
-  const progressLabel = tourStep === -1 ? 'Tour intro' : `Step ${tourStep + 1} of ${stepCount}`;
+  const progressLabel = tourStep === -1
+    ? t.tourIntro
+    : t.tourStep.replace('{step}', String(tourStep + 1)).replace('{count}', String(stepCount));
   const showStep = visibleSteps[tourStep] || visibleSteps[0];
 
   const handleNavigateTo = (path: string) => router.push(path as any);
@@ -79,21 +85,21 @@ export default function TourOverlay() {
     return (
       <View style={[styles.overlay, { backgroundColor: theme.background + 'd0' }]}> 
         <View style={[styles.dialog, { backgroundColor: theme.surface, borderColor: theme.border }]}> 
-          <Text style={[styles.title, { color: theme.text }]}>Welcome to TwinXCare</Text>
-          <Text style={[styles.description, { color: theme.textDim, marginBottom: 20 }]}>Create an account to save your progress, or continue as guest. If you already have an account, sign in instead.</Text>
+          <Text style={[styles.title, { color: theme.text, fontSize: textSize + 2 }]}>{t.tourWelcome}</Text>
+          <Text style={[styles.description, { color: theme.textDim, fontSize: textSize - 2, marginBottom: 20 }]}>{t.tourWelcomeDescription}</Text>
           {tourPromptMessage ? (
-            <Text style={[styles.noteText, { color: theme.primary, marginBottom: 20 }]}>{tourPromptMessage}</Text>
+            <Text style={[styles.noteText, { color: theme.primary, fontSize: textSize - 4, marginBottom: 20 }]}>{tourPromptMessage}</Text>
           ) : null}
           <View style={styles.authButtonsRow}>
             <TouchableOpacity onPress={() => nextStep()} style={[styles.primaryButton, { backgroundColor: theme.primary, flex: 1, marginRight: 8 }]}> 
-              <Text style={[styles.primaryText, { color: theme.surface }]}>Continue as Guest</Text>
+              <Text style={[styles.primaryText, { color: theme.surface, fontSize: textSize - 2, textAlign: 'center' }]}>{t.continueAsGuest}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => handleNavigateTo('/login')} style={[styles.secondaryButton, { borderColor: theme.border, flex: 1, marginLeft: 8 }]}> 
-              <Text style={[styles.secondaryText, { color: theme.text }]}>Sign In</Text>
+              <Text style={[styles.secondaryText, { color: theme.text, fontSize: textSize - 2 }]}>{t.signIn}</Text>
             </TouchableOpacity>
           </View>
           <TouchableOpacity onPress={() => handleNavigateTo('/register')} style={[styles.linkButton, { borderColor: theme.primary }]}> 
-            <Text style={[styles.linkText, { color: theme.primary }]}>Create Account</Text>
+            <Text style={[styles.linkText, { color: theme.primary, fontSize: textSize - 2 }]}>{t.createAccount}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -107,16 +113,16 @@ export default function TourOverlay() {
           <View style={[styles.progressTrack, { backgroundColor: theme.border }]}>
             <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: theme.primary }]} />
           </View>
-          <Text style={[styles.progressLabel, { color: theme.textDim }]}>{progressLabel}</Text>
+          <Text style={[styles.progressLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{progressLabel}</Text>
         </View>
-        <Text style={[styles.title, { color: theme.text }]}>{showStep.title}</Text>
-        <Text style={[styles.description, { color: theme.textDim }]}>{showStep.description}</Text>
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 2 }]}>{t[showStep.titleKey]}</Text>
+        <Text style={[styles.description, { color: theme.textDim, fontSize: textSize - 2 }]}>{t[showStep.descriptionKey]}</Text>
         <View style={styles.actions}>
           <TouchableOpacity onPress={stopTour} style={[styles.secondaryButton, { borderColor: theme.border }]}> 
-            <Text style={[styles.secondaryText, { color: theme.text }]}>Close</Text>
+            <Text style={[styles.secondaryText, { color: theme.text, fontSize: textSize - 2 }]}>{t.close}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={nextStep} style={[styles.primaryButton, { backgroundColor: theme.primary }]}> 
-            <Text style={[styles.primaryText, { color: theme.surface }]}>{showStep.button}</Text>
+            <Text style={[styles.primaryText, { color: theme.surface, fontSize: textSize - 2 }]}>{t[showStep.buttonKey]}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -126,7 +132,7 @@ export default function TourOverlay() {
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: 'flex-end',
     padding: 20,
     zIndex: 999,

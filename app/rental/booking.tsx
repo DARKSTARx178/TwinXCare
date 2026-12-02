@@ -1,6 +1,8 @@
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { doc, getDoc, getFirestore } from 'firebase/firestore';
@@ -28,8 +30,10 @@ export default function BookingScreen() {
   const params = React.useMemo(() => ({ ...rawParams }), []);
   const router = useRouter();
   const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
   const { theme } = useContext(ThemeContext);
   const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
   const responsiveText = (size: number) =>
     Math.max(size * (SCREEN_WIDTH / 400), size * 0.85);
 
@@ -40,7 +44,7 @@ export default function BookingScreen() {
   const [timeSlots, setTimeSlots] = useState<{ from: string; to: string; pax?: number }[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
 
-  const fixedName = params.username || 'Guest';
+  const fixedName = params.username || t.guest;
   const fixedAddress = params.venue || 'Fixed Venue';
   const phoneRef = useRef<string>('');
   const notesRef = useRef<string>('');
@@ -90,7 +94,7 @@ export default function BookingScreen() {
           <View style={[styles.imageCard, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
             {params.image && <Image source={{ uri: params.image }} style={styles.image} resizeMode="cover" />}
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>${bookPrice}</Text>
+              <Text style={[styles.badgeText, { fontSize: textSize - 2 }]}>${bookPrice}</Text>
             </View>
           </View>
 
@@ -106,7 +110,7 @@ export default function BookingScreen() {
           <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
             <View style={styles.sectionHeader}>
               <Ionicons name="calendar-outline" size={20} color={theme.primary} style={{ marginRight: 8 }} />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Booking Date</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text, fontSize: textSize - 2 }]}>{t.bookingDate}</Text>
             </View>
             <View style={[styles.pickerContainer, { backgroundColor: '#F1F5F9' }]}>
               <RNPickerSelect
@@ -129,11 +133,11 @@ export default function BookingScreen() {
           <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
             <View style={styles.sectionHeader}>
               <Ionicons name="time-outline" size={20} color={theme.primary} style={{ marginRight: 8 }} />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Time Slot</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text, fontSize: textSize - 2 }]}>{t.timeSlot}</Text>
             </View>
             <View style={styles.slotGrid}>
               {timeSlots.length === 0 ? (
-                <Text style={{ color: theme.textDim }}>No slots available for this date</Text>
+                <Text style={{ color: theme.textDim, fontSize: textSize - 2 }}>{t.noSlotsAvailable}</Text>
               ) : (
                 timeSlots.map((slot) => {
                   const slotText = `${slot.from} - ${slot.to}`;
@@ -153,10 +157,10 @@ export default function BookingScreen() {
                     >
                       <Text style={[
                         styles.slotText,
-                        { color: active ? '#fff' : theme.text },
+                        { color: active ? '#fff' : theme.text, fontSize: textSize - 4 },
                         isFull && { color: theme.textDim }
                       ]}>
-                        {slotText}{isFull ? ' (Full)' : ''}
+                        {slotText}{isFull ? ` (${t.full})` : ''}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -168,24 +172,24 @@ export default function BookingScreen() {
           <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
             <View style={styles.sectionHeader}>
               <Ionicons name="call-outline" size={20} color={theme.primary} style={{ marginRight: 8 }} />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Contact & Notes</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text, fontSize: textSize - 2 }]}>{t.contactAndNotes}</Text>
             </View>
             <TextInput
-              placeholder="Your Phone Number"
+              placeholder={t.phoneNumber}
               placeholderTextColor="#94a3b8"
               defaultValue={phoneRef.current}
               onChangeText={(t) => (phoneRef.current = t)}
               keyboardType="phone-pad"
-              style={[styles.input, { backgroundColor: '#F1F5F9', color: theme.text }]}
+              style={[styles.input, { backgroundColor: '#F1F5F9', color: theme.text, fontSize: textSize - 2 }]}
             />
             <TextInput
-              placeholder="Special instructions or notes..."
+              placeholder={t.specialInstructions}
               placeholderTextColor="#94a3b8"
               defaultValue={notesRef.current}
               onChangeText={(t) => (notesRef.current = t)}
               multiline
               numberOfLines={3}
-              style={[styles.input, { backgroundColor: '#F1F5F9', color: theme.text, minHeight: 100, textAlignVertical: 'top' }]}
+              style={[styles.input, { backgroundColor: '#F1F5F9', color: theme.text, fontSize: textSize - 2, minHeight: 100, textAlignVertical: 'top' }]}
             />
           </View>
         </View>
@@ -193,8 +197,8 @@ export default function BookingScreen() {
 
       <View style={[styles.bottomBar, { backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.border }]}>
         <View style={styles.priceSection}>
-          <Text style={[styles.totalLabel, { color: theme.textDim }]}>Total Price</Text>
-          <Text style={[styles.totalValue, { color: theme.text }]}>${bookPrice.toFixed(2)}</Text>
+          <Text style={[styles.totalLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.totalPrice}</Text>
+          <Text style={[styles.totalValue, { color: theme.text, fontSize: textSize + 2 }]}>${bookPrice.toFixed(2)}</Text>
         </View>
 
         <TouchableOpacity
@@ -231,8 +235,8 @@ export default function BookingScreen() {
             });
           }}
         >
-          <Text style={[styles.bookButtonText, { color: isBookingDisabled ? '#94B3B8' : theme.primary }]}>
-            {isBookingDisabled ? 'Unavailable' : 'Complete Booking'}
+          <Text style={[styles.bookButtonText, { color: isBookingDisabled ? '#94B3B8' : theme.primary, fontSize: textSize - 2 }]}>
+            {isBookingDisabled ? t.unavailable : t.completeBooking}
           </Text>
           <Ionicons name="chevron-forward" size={18} color={isBookingDisabled ? '#94B3B8' : theme.primary} style={{ marginLeft: 6 }} />
         </TouchableOpacity>
@@ -314,11 +318,13 @@ const styles = StyleSheet.create({
   totalValue: { fontSize: 24, fontWeight: '900' },
   bookButton: {
     flex: 1.5,
-    height: 60,
+    minHeight: 60,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 20,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  bookButtonText: { fontWeight: '800', fontSize: 16 },
+  bookButtonText: { fontWeight: '800', flexShrink: 1, textAlign: 'center' },
 });

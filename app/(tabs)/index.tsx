@@ -8,7 +8,7 @@ import { homeTranslations } from '@/utils/translations';
 import { useRouter } from 'expo-router';
 import { doc, getDoc } from 'firebase/firestore';
 import React, { useContext, useEffect, useState } from 'react';
-import { Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
 export default function HomeScreen() {
@@ -56,12 +56,12 @@ export default function HomeScreen() {
   }, []);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.background }} contentContainerStyle={{ alignItems: 'center', justifyContent: 'flex-start', paddingBottom: 40, paddingHorizontal: 20 }}>
-      <Image source={require('@/assets/images/logo_transparent.png')} style={{ height: 120, marginTop: 10, marginBottom: 10, width: 140 }} resizeMode='contain' />
+    <View style={{ flex: 1, backgroundColor: theme.background, alignItems: 'center', justifyContent: 'flex-start', paddingBottom: 40, paddingHorizontal: 20 }}>
+      <Image source={require('@/assets/images/logo_transparent.png')} style={{ height: 120, marginTop: 10, width: 140 }} resizeMode='contain' />
 
       <View style={styles.headerContainer}>
         <Text style={[styles.title, { fontSize: responsiveText(textSize + 14), color: theme.text }]}>{t.home}</Text>
-        <Text style={[styles.subtitle, { fontSize: responsiveText(textSize - 2), color: theme.textDim }]}>{welcomeText}</Text>
+        {/* <Text style={[styles.subtitle, { fontSize: responsiveText(textSize - 2), color: theme.textDim }]}>{welcomeText}</Text> */}
       </View>
 
       <View style={styles.row}>
@@ -72,11 +72,11 @@ export default function HomeScreen() {
           <Text style={[styles.cardText, { fontSize: responsiveText(textSize - 2), color: theme.text, fontWeight: '600' }]}>{t.bookEquipment}</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => router.push('/services')} style={[styles.card, { backgroundColor: theme.surface, width: screenWidth / 2 - 40, borderWidth: 1, borderColor: theme.border }]}>
+        <TouchableOpacity onPress={() => router.push('/delivery')} style={[styles.card, { backgroundColor: theme.surface, width: screenWidth / 2 - 40, borderWidth: 1, borderColor: theme.border }]}>
           <View style={[styles.iconContainer, { backgroundColor: theme.primaryGlow }]}>
-            <MaterialCommunityIcons name="car-side" size={32} color={theme.primary} />
+            <MaterialCommunityIcons name="car" size={32} color={theme.primary} />
           </View>
-          <Text style={[styles.cardText, { fontSize: responsiveText(textSize - 2), color: theme.text, fontWeight: '600' }]}>{t.escort}</Text>
+          <Text style={[styles.cardText, { fontSize: responsiveText(textSize - 2), color: theme.text, fontWeight: '600' }]}>{t.delivery}</Text>
         </TouchableOpacity>
       </View>
 
@@ -117,10 +117,10 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <View style={{ width: screenWidth - 40, marginTop: 30 }}>
-        <OrderHistoryWidget />
-      </View>
-    </ScrollView>
+      {/* <View style={{ width: screenWidth - 40, marginTop: 30 }}> */}
+        {/* <OrderHistoryWidget /> */}
+      {/* </View> */}
+    </View>
   );
 }
 
@@ -144,8 +144,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   card: {
-    padding: 24,
-    margin: 8,
+    padding: 16,
+    marginLeft: 8,
+    marginRight: 8,
     borderRadius: 24,
     alignItems: 'center',
   },

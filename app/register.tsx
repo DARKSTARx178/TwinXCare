@@ -1,20 +1,24 @@
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { getFontSizeValue } from '@/utils/fontSizes';
 import { getThemeColors } from '@/utils/theme';
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import React, { useContext, useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { auth, db } from '../firebase/firebase';
 
 export default function Register() {
   const router = useRouter();
   const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
   const { theme } = useContext(ThemeContext);
   const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
 
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
@@ -22,15 +26,15 @@ export default function Register() {
   const [userType, setUserType] = useState<'standard' | 'escort'>('standard');
   const [error, setError] = useState('');
   const userTypeOptions = [
-    { label: 'Senior', value: 'standard' },
-    { label: 'Escort', value: 'escort' }
+    { label: t.senior, value: 'standard' },
+    { label: t.escortVolunteer, value: 'escort' }
   ] as const;
 
   const handleRegister = async () => {
     setError('');
 
     if (!email || !password || !username) {
-      setError('Please fill all fields.');
+      setError(t.fillAllFields);
       return;
     }
 
@@ -53,39 +57,36 @@ export default function Register() {
       router.replace('/profile');
     } catch (e: any) {
       console.error('Registration error:', e);
-      setError(e.message || 'Registration failed. Please try again.');
+      setError(t.registrationFailed);
     }
   };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={28} color={theme.text} />
-      </TouchableOpacity>
-
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
         <View style={styles.logoCircle}>
           <Ionicons name="person-add-outline" size={40} color={theme.primary} />
         </View>
 
-        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>Create Account</Text>
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>{t.createAccount}</Text>
         <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 2 }]}>
-          Join the TwinXCare community today
+          {t.joinCommunity}
         </Text>
 
         {error ? (
           <View style={styles.errorContainer}>
-            <Text style={styles.errorText}>{error}</Text>
+            <Text style={[styles.errorText, { fontSize: textSize - 3 }]}>{error}</Text>
           </View>
         ) : null}
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim }]}>Username</Text>
+          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.username}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="person-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
-              style={[styles.input, { color: theme.text }]}
-              placeholder="John Doe"
+              style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
+              placeholder={t.username}
               placeholderTextColor="#94a3b8"
               autoCapitalize="none"
               value={username}
@@ -95,12 +96,12 @@ export default function Register() {
         </View>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim }]}>Email Address</Text>
+          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.emailAddress}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="mail-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
-              style={[styles.input, { color: theme.text }]}
-              placeholder="john@example.com"
+              style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
+              placeholder={t.emailAddress}
               placeholderTextColor="#94a3b8"
               autoCapitalize="none"
               keyboardType="email-address"
@@ -111,11 +112,11 @@ export default function Register() {
         </View>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim }]}>Password</Text>
+          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.password}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="lock-closed-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
-              style={[styles.input, { color: theme.text }]}
+              style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
               placeholder="••••••••"
               placeholderTextColor="#94a3b8"
               secureTextEntry
@@ -125,7 +126,7 @@ export default function Register() {
           </View>
         </View>
 
-        <Text style={[styles.label, { color: theme.textDim, alignSelf: 'flex-start', marginBottom: 12 }]}>I am signing up as</Text>
+        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6, alignSelf: 'flex-start', marginBottom: 12 }]}>{t.signingUpAs}</Text>
         <View style={{ flexDirection: 'row', width: '100%', justifyContent: 'space-between', marginBottom: 20 }}>
           {userTypeOptions.map((opt) => (
             <TouchableOpacity
@@ -140,7 +141,8 @@ export default function Register() {
             >
               <Text style={{
                 color: userType === opt.value ? theme.primary : theme.textDim,
-                fontWeight: userType === opt.value ? '800' : '600'
+                fontWeight: userType === opt.value ? '800' : '600',
+                fontSize: textSize - 2,
               }}>
                 {opt.label}
               </Text>
@@ -153,15 +155,19 @@ export default function Register() {
           onPress={handleRegister}
           activeOpacity={0.8}
         >
-          <Text style={[styles.buttonText, { fontSize: textSize, color: theme.primary }]}>Create Account</Text>
+          <Text style={[styles.buttonText, { fontSize: textSize, color: theme.primary }]}>{t.createAccount}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => router.replace('/login')} style={styles.footerLink}>
-          <Text style={{ color: theme.textDim }}>
-            Already have an account? <Text style={{ color: theme.primary, fontWeight: '700' }}>Sign In</Text>
+          <Text style={{ color: theme.textDim, fontSize: textSize - 4 }}>
+            {t.alreadyHaveAccount}{' '}<Text style={{ color: theme.primary, fontWeight: '700' }}>{t.signIn}</Text>
           </Text>
         </TouchableOpacity>
       </View>
+      </ScrollView>
+      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <Ionicons name="arrow-back" size={28} color={theme.text} />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -169,8 +175,12 @@ export default function Register() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     paddingTop: 60,
     paddingHorizontal: 20,
+    paddingBottom: 24,
     justifyContent: 'center',
   },
   backButton: {

@@ -1,4 +1,8 @@
+import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
+import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import React, { useContext, useEffect, useRef } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 
@@ -8,6 +12,10 @@ type Props = {
 
 export default function SplashScreen({ message }: Props) {
   const { theme } = useContext(ThemeContext);
+  const { lang } = useLanguage();
+  const { fontSize } = useAccessibility();
+  const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
   const scale = useRef(new Animated.Value(0.98)).current;
   const fadeIn = useRef(new Animated.Value(0)).current;
   const dotAnims = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
@@ -53,8 +61,8 @@ export default function SplashScreen({ message }: Props) {
       </Animated.View>
 
       <View style={styles.textContainer}>
-        <Animated.Text style={[styles.title, { color: theme.text, opacity: fadeIn }]}>TwinXCare</Animated.Text>
-        <Animated.Text style={[styles.message, { color: theme.textDim, opacity: fadeIn }]}>{message || 'Authenticating secure session...'}</Animated.Text>
+        <Animated.Text style={[styles.title, { color: theme.text, fontSize: textSize + 6, opacity: fadeIn }]}>TwinXCare</Animated.Text>
+        <Animated.Text style={[styles.message, { color: theme.textDim, fontSize: textSize - 4, opacity: fadeIn, textAlign: 'center' }]}>{message || t.authenticatingSession}</Animated.Text>
       </View>
 
       <View style={styles.loaderWrap} pointerEvents="none">

@@ -1,12 +1,14 @@
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { onAuthStateChanged } from 'firebase/auth';
 import { addDoc, collection, doc, getDoc, serverTimestamp } from "firebase/firestore";
 import React, { useContext, useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { auth, db } from '../firebase/firebase';
 
 export default function Assistance() {
@@ -16,7 +18,9 @@ export default function Assistance() {
   const router = useRouter();
   const { theme } = useContext(ThemeContext);
   const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
   const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
 
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -37,7 +41,7 @@ export default function Assistance() {
 
   const handleSend = async () => {
     if (!message.trim()) {
-      Alert.alert('Please enter your request.');
+      Alert.alert(t.requestRequired);
       return;
     }
 
@@ -63,12 +67,12 @@ export default function Assistance() {
       }
       */
 
-      Alert.alert('Thank you!', 'Your request has been submitted.');
+      Alert.alert(t.thankYou, t.requestSubmitted);
       setMessage('');
       router.back();
     } catch (error) {
       console.error('Error sending request:', error);
-      Alert.alert('Error', 'Failed to submit request.');
+      Alert.alert(t.error, t.requestFailed);
     } finally {
       setSubmitting(false);
     }
@@ -76,25 +80,18 @@ export default function Assistance() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={28} color={theme.text} />
-      </TouchableOpacity>
-
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
         <View style={styles.iconCircle}>
           <Ionicons name="megaphone-outline" size={32} color={theme.primary} />
         </View>
 
-        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>Request Assistance</Text>
-        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 1 }]}>
-          Tell us what you need.
-        </Text>
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>{t.requestAssistanceTitle}</Text>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 4 }]}>Request Details</Text>
           <TextInput
-            style={[styles.input, { borderColor: theme.border, color: theme.text, fontSize: textSize }]}
-            placeholder="Describe how we can help you today..."
+            style={[styles.input, { borderColor: theme.border, color: theme.text, fontSize: textSize, minHeight: Math.max(150, textSize * 6 + 32) }]}
+            placeholder={t.describeRequest}
             placeholderTextColor="#94a3b8"
             value={message}
             onChangeText={setMessage}
@@ -111,18 +108,15 @@ export default function Assistance() {
           activeOpacity={0.8}
         >
           <Text style={[styles.submitText, { color: theme.primary, fontSize: textSize }]}>
-            {submitting ? 'Sending Request...' : 'Send Request'}
+            {submitting ? t.sendingRequest : t.sendRequest}
           </Text>
           {!submitting && <Ionicons name="paper-plane-outline" size={20} color={theme.primary} style={{ marginLeft: 8 }} />}
         </TouchableOpacity>
-
-        <View style={styles.infoBox}>
-          <Ionicons name="information-circle-outline" size={18} color={theme.primary} />
-          <Text style={[styles.infoText, { color: theme.textDim, fontSize: textSize - 4 }]}>
-            Your request will be sent directly to our support team.
-          </Text>
-        </View>
       </View>
+      </ScrollView>
+      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <Ionicons name="arrow-back" size={28} color={theme.text} />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -130,9 +124,13 @@ export default function Assistance() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 20,
     justifyContent: 'center',
-    paddingTop: 40,
+    paddingTop: 80,
+    paddingBottom: 24,
   },
   backButton: {
     position: "absolute",

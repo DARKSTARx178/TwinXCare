@@ -1,12 +1,14 @@
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { onAuthStateChanged } from 'firebase/auth';
 import { addDoc, collection, doc, getDoc, serverTimestamp } from 'firebase/firestore';
 import React, { useContext, useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { auth, db } from '../firebase/firebase';
 
 export default function Feedback() {
@@ -17,7 +19,9 @@ export default function Feedback() {
   const router = useRouter();
   const { theme } = useContext(ThemeContext);
   const { fontSize } = useAccessibility();
+  const { lang } = useLanguage();
   const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
 
   React.useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -38,11 +42,11 @@ export default function Feedback() {
 
   const handleSend = async () => {
     if (!message.trim()) {
-      Alert.alert('Please enter your feedback.');
+      Alert.alert(t.feedbackRequired);
       return;
     }
     if (rating === 0) {
-      Alert.alert('Please select a rating.');
+      Alert.alert(t.ratingRequired);
       return;
     }
 
@@ -76,11 +80,11 @@ export default function Feedback() {
 
       setMessage('');
       setRating(0);
-      Alert.alert('Thank you!', 'Your feedback has been submitted.');
+      Alert.alert(t.thankYou, t.feedbackSubmitted);
       router.back();
     } catch (error) {
       console.error('Error submitting feedback:', error);
-      Alert.alert('Error', 'Failed to submit feedback.');
+      Alert.alert(t.error, t.feedbackFailed);
     } finally {
       setSubmitting(false);
     }
@@ -88,22 +92,15 @@ export default function Feedback() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={28} color={theme.text} />
-      </TouchableOpacity>
-
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
       <View style={[styles.card, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
         <View style={styles.iconCircle}>
           <Ionicons name="chatbubble-ellipses-outline" size={32} color={theme.primary} />
         </View>
 
-        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>Share Your Feedback</Text>
-        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 1 }]}>
-          Tell us how we are doing.
-        </Text>
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 8 }]}>{t.feedbackTitle}</Text>
 
         <View style={styles.ratingSection}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5, textAlign: 'center' }]}>Overall Rating</Text>
           <View style={styles.ratingRow}>
             {[1, 2, 3, 4, 5].map((star) => (
               <TouchableOpacity
@@ -123,10 +120,9 @@ export default function Feedback() {
         </View>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 5 }]}>Your Comments</Text>
           <TextInput
-            style={[styles.input, { borderColor: theme.border, color: theme.text, fontSize: textSize - 1 }]}
-            placeholder="Tell us what's on your mind..."
+            style={[styles.input, { borderColor: theme.border, color: theme.text, fontSize: textSize - 1, minHeight: Math.max(120, (textSize - 1) * 5 + 32) }]}
+            placeholder={t.describeFeedback}
             placeholderTextColor="#94a3b8"
             value={message}
             onChangeText={setMessage}
@@ -143,11 +139,15 @@ export default function Feedback() {
           activeOpacity={0.8}
         >
           <Text style={[styles.submitText, { color: theme.primary, fontSize: textSize }]}>
-            {submitting ? 'Submitting...' : 'Submit Feedback'}
+            {submitting ? t.submitting : t.submitFeedback}
           </Text>
           {!submitting && <Ionicons name="send-outline" size={18} color={theme.primary} style={{ marginLeft: 8 }} />}
         </TouchableOpacity>
       </View>
+      </ScrollView>
+      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <Ionicons name="arrow-back" size={28} color={theme.text} />
+      </TouchableOpacity>
     </View>
   );
 }
@@ -155,9 +155,13 @@ export default function Feedback() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 20,
     justifyContent: 'center',
-    paddingTop: 40,
+    paddingTop: 80,
+    paddingBottom: 24,
   },
   backButton: {
     position: "absolute",
@@ -180,19 +184,19 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(129, 173, 231, 0.1)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    margin: 20,
   },
   title: { fontSize: 24, fontWeight: '800', marginBottom: 8, textAlign: 'center' },
   subtitle: {
     fontSize: 15,
     textAlign: 'center',
-    marginBottom: 25,
+    margin: 25,
     lineHeight: 22,
     fontWeight: '500',
   },
   ratingSection: {
     width: '100%',
-    marginBottom: 30,
+    margin: 30,
     backgroundColor: 'rgba(129, 173, 231, 0.03)',
     padding: 18,
     borderRadius: 20,
@@ -201,7 +205,7 @@ const styles = StyleSheet.create({
   starButton: { marginHorizontal: 6 },
   inputWrapper: {
     width: '100%',
-    marginBottom: 30,
+    margin: 30,
   },
   label: {
     fontSize: 11,

@@ -1,4 +1,9 @@
+import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
+import { getFontSizeValue } from '@/utils/fontSizes';
+import { APP_VERSION } from '@/utils/appversion';
+import { homeTranslations } from '@/utils/translations';
 import { useRouter } from 'expo-router';
 import React, { useContext, useEffect, useRef } from 'react';
 import { Animated, Image, StyleSheet, Text, View } from 'react-native';
@@ -6,6 +11,10 @@ import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 export default function Splash() {
   const router = useRouter();
   const { theme } = useContext(ThemeContext);
+  const { lang } = useLanguage();
+  const { fontSize } = useAccessibility();
+  const textSize = getFontSizeValue(fontSize);
+  const t = homeTranslations[lang];
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
@@ -37,7 +46,7 @@ export default function Splash() {
             style={[styles.logo, { tintColor: theme.primary }]}
           />
         </View>
-        <Text style={[styles.title, { color: theme.text }]}>TwinXCare</Text>
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 6 }]}>TwinXCare</Text>
       <View style={styles.footer}>
         <View style={[styles.loadingBar, { backgroundColor: '#F1F5F9' }]}>
           <Animated.View style={[
@@ -51,7 +60,9 @@ export default function Splash() {
             }
           ]} />
         </View>
-        <Text style={[styles.version, { color: theme.textDim }]}>Version 1.1.15 • Alpha</Text>
+        <Text style={[styles.version, { color: theme.textDim, fontSize: textSize - 6, textAlign: 'center' }]}>
+          {t.versionLabel.replace('{version}', APP_VERSION)}
+        </Text>
       </View>
     </View>
   );

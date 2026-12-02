@@ -97,10 +97,18 @@ export default function Services() {
       color = '#94a3b8'; bgColor = '#f8fafc'; 
     }
 
+    const translatedStatus = ({
+      pending: t.pending,
+      available: t.available,
+      matched: t.matched,
+      confirmed: t.confirmed,
+      completed: t.completed,
+    } as Record<string, string>)[s] || t.unknownStatus;
+
     return (
       <View style={[styles.statusBadge, { backgroundColor: bgColor }]}>
         <View style={[styles.statusDot, { backgroundColor: color }]} />
-        <Text style={[styles.statusText, { color, fontSize: textSize - 6 }]}>{status.toUpperCase()}</Text>
+        <Text style={[styles.statusText, { color, fontSize: textSize - 6 }]}>{translatedStatus}</Text>
       </View>
     );
   };
@@ -132,7 +140,7 @@ export default function Services() {
           {myRequests.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: theme.surface }]}>
               <Ionicons name="document-text-outline" size={40} color={theme.textDim} style={{ opacity: 0.3 }} />
-              <Text style={[styles.emptyText, { color: theme.textDim, fontSize: textSize - 2 }]}>{t.noItemsMatch}</Text>
+              <Text style={[styles.emptyText, { color: theme.textDim, fontSize: textSize - 2 }]}>{t.noEscortRequests}</Text>
             </View>
           ) : (
             myRequests.map((req) => (
@@ -154,14 +162,14 @@ export default function Services() {
                   <View style={[styles.matchInfo, { backgroundColor: theme.primaryGlow }]}>
                     <Ionicons name="checkmark-circle" size={16} color={theme.primary} />
                     <Text style={[styles.matchText, { color: theme.primary, fontSize: textSize - 4 }]}>
-                      Volunteer Assigned
+                      {t.volunteerAssigned}
                     </Text>
                   </View>
                 )}
                 {req.status === 'confirmed' && (
                   <View style={[styles.matchInfo, { backgroundColor: '#dcfce7' }]}>
                     <Ionicons name="lock-closed" size={16} color="#059669" />
-                    <Text style={[styles.matchText, { color: '#059669', fontSize: textSize - 4 }]}>Job Confirmed & Locked</Text>
+                    <Text style={[styles.matchText, { color: '#059669', fontSize: textSize - 4 }]}>{t.jobConfirmedLocked}</Text>
                   </View>
                 )}
               </TouchableOpacity>
@@ -175,7 +183,7 @@ export default function Services() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Text style={[styles.sectionTitle, { color: theme.text, fontSize: Math.max(16, textSize + 1) }]}>Volunteering Slots</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text, fontSize: Math.max(16, textSize + 1) }]}>{t.volunteeringSlots}</Text>
               {userRating !== null && (
                 <View style={styles.inlineRating}>
                   <Ionicons name="star" size={12} color="#f59e0b" />
@@ -193,7 +201,7 @@ export default function Services() {
           {myAvailabilities.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: theme.surface }]}>
               <Ionicons name="calendar-clear-outline" size={40} color={theme.textDim} style={{ opacity: 0.3 }} />
-              <Text style={[styles.emptyText, { color: theme.textDim, fontSize: Math.max(13, textSize - 2) }]}>No slots specified.</Text>
+              <Text style={[styles.emptyText, { color: theme.textDim, fontSize: Math.max(13, textSize - 2) }]}>{t.noSlotsSpecified}</Text>
             </View>
           ) : (
             myAvailabilities.map((avail) => (
@@ -214,13 +222,13 @@ export default function Services() {
                 {avail.status === 'matched' && (
                   <View style={[styles.matchInfo, { backgroundColor: theme.primaryGlow }]}>
                     <Ionicons name="heart" size={16} color={theme.primary} />
-                    <Text style={[styles.matchText, { color: theme.primary, fontSize: Math.max(11, textSize - 4) }]}>Patient assigned</Text>
+                    <Text style={[styles.matchText, { color: theme.primary, fontSize: Math.max(11, textSize - 4)}]}>{t.patientAssigned}</Text>
                   </View>
                 )}
                 {avail.status === 'confirmed' && (
                   <View style={[styles.matchInfo, { backgroundColor: '#dcfce7' }]}>
                     <Ionicons name="lock-closed" size={16} color="#059669" />
-                    <Text style={[styles.matchText, { color: '#059669', fontSize: textSize - 4 }]}>Job Confirmed & Locked</Text>
+                    <Text style={[styles.matchText, { color: '#059669', fontSize: textSize - 4 }]}>{t.jobConfirmedLocked}</Text>
                   </View>
                 )}
               </TouchableOpacity>

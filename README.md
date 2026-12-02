@@ -30,11 +30,11 @@ See `FEATURES.txt` for the full plain-text page summary. The app currently inclu
   - `escorts/` — escort request and slot flow
   - `notifs/` — notification setup
 - `components/` — reusable UI components
-- `contexts/` — theme, language, and accessibility providers
+- `contexts/` — theme, language, accessibility, and AI assistant providers
 - `firebase/` — Firebase setup (`auth`, `firestore`)
 - `services/` — matching and rating services
 - `utils/` — app helpers (version, notifications, translations)
-- `api/` — cloud functions and support APIs (send-email, delete-account)
+- `api/` — server endpoints for support, account management, and the AI assistant
 
 ## 🛠️ Tech Stack
 
@@ -70,6 +70,15 @@ For your own deployment, replace with your Firebase credentials and ensure these
 - `escort/request/entries`
 - `escort/availability/entries`
 - `version/verProd`
+
+### AI assistant backend
+
+The in-app AI assistant calls the server-side `api/ai-assistant.js` endpoint and requires a signed-in Firebase user. Configure these server environment variables on the API deployment:
+
+- `GEMINI_API_KEY` (or `GENAI_API_KEY`) for Gemini access
+- `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` to verify Firebase sign-in tokens
+
+For native app builds, set `EXPO_PUBLIC_API_BASE_URL` to the deployed API origin. Keep the Gemini key server-side; do not put it in an `EXPO_PUBLIC_` variable.
 
 ### 4. Run
 

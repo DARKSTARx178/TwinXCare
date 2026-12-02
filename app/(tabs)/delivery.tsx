@@ -3,12 +3,14 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { auth, db } from '@/firebase/firebase';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { normalizeRemoteImageUrl } from '@/utils/imageUrl';
 import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import { doc, getDoc } from 'firebase/firestore';
 import React, { useCallback, useContext, useEffect, useState } from 'react';
 import {
   LayoutAnimation,
+  Image,
   Platform,
   RefreshControl,
   ScrollView,
@@ -33,6 +35,8 @@ export default function DeliveryPage() {
 
   const [orderHistory, setOrderHistory] = useState<any[]>([]);
   const [expandedOrders, setExpandedOrders] = useState<Set<number>>(new Set());
+  const [expandedDetails, setExpandedDetails] = useState<Set<number>>(new Set());
+  const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [filterValue, setFilterValue] = useState<'all' | 'orders' | 'bookings' | 'processing' | 'pending' | 'confirmed'>('all');
@@ -55,7 +59,34 @@ export default function DeliveryPage() {
         }
         return 0;
       });
-      setOrderHistory(combined);
+
+      const imageRequests = new Map<string, Promise<string>>();
+      const historyWithImages = await Promise.all(combined.map(async (entry: any) => {
+        const storedImage = normalizeRemoteImageUrl(entry.image);
+        if (storedImage) return { ...entry, image: storedImage };
+
+        const documentId = entry.type === 'order' ? entry.productId : entry.serviceId;
+        if (typeof documentId !== 'string' || !documentId) return entry;
+
+        const collectionName = entry.type === 'order' ? 'equipment' : 'services';
+        const cacheKey = `${collectionName}/${documentId}`;
+        let imageRequest = imageRequests.get(cacheKey);
+        if (!imageRequest) {
+          imageRequest = getDoc(doc(db, collectionName, documentId))
+            .then((imageSnap) => imageSnap.exists() ? normalizeRemoteImageUrl(imageSnap.data().image) : '')
+            .catch((error: unknown) => {
+              console.warn('Unable to load delivery card image:', error);
+              return '';
+            });
+          imageRequests.set(cacheKey, imageRequest);
+        }
+
+        const image = await imageRequest;
+        return image ? { ...entry, image } : entry;
+      }));
+
+      setFailedImages(new Set());
+      setOrderHistory(historyWithImages);
     }
   };
 
@@ -64,7 +95,7 @@ export default function DeliveryPage() {
   }, []);
 
   const formatDate = (dateString: string | undefined) => {
-    if (!dateString) return 'N/A';
+    if (!dateString) return t.notAvailable;
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return dateString;
     return date.toLocaleString('en-US', {
@@ -76,6 +107,61 @@ export default function DeliveryPage() {
     });
   };
 
+  const displayStatus = (status: unknown) => {
+    const normalizedStatus = String(status ?? '').trim().toLowerCase();
+    if (normalizedStatus === 'pending') return t.pending;
+    if (normalizedStatus === 'processing') return t.processing;
+    if (normalizedStatus === 'confirmed') return t.confirmed;
+    return status ? String(status) : t.confirmed;
+  };
+
+  const getDetailLabel = (key: string) => {
+    const labels: Record<string, string> = {
+      transactionId: t.reference,
+      totalPrice: t.total,
+      price: t.total,
+      deliveryAddress: t.deliveryAddress,
+      warehouseLocationName: t.warehouseLocation,
+      status: t.finalStatus,
+      bookingDate: t.date,
+      rentalDays: t.rentalDays,
+      timeSlot: t.slotDetails,
+    };
+
+    return labels[key] ?? key
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/\b\w/g, (letter) => letter.toUpperCase())
+      .replace(/\bId\b/g, 'ID');
+  };
+
+  const formatDetailValue = (value: unknown): string => {
+    if (value === null || value === undefined || value === '') return t.notAvailable;
+    if (value instanceof Date) return formatDate(value.toISOString());
+    if (Array.isArray(value)) return value.map(formatDetailValue).join(', ');
+    if (typeof value === 'object') {
+      return Object.entries(value)
+        .map(([key, nestedValue]) => `${getDetailLabel(key)}: ${formatDetailValue(nestedValue)}`)
+        .join('\n');
+    }
+
+    return String(value);
+  };
+
+  const getOrderDetailValue = (key: string, value: unknown) => {
+    if (key === 'status') return displayStatus(value);
+    if (['price', 'totalPrice'].includes(key) && value !== null && value !== undefined && String(value).trim()) {
+      const amount = String(value).trim();
+      return amount.startsWith('$') ? amount : `$${amount}`;
+    }
+    if (
+      typeof value === 'string' &&
+      ['bookingDate', 'createdAt', 'orderTime', 'rentalEnd', 'rentalStart'].includes(key)
+    ) {
+      return formatDate(value);
+    }
+    return formatDetailValue(value);
+  };
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await fetchUserHistory();
@@ -85,9 +171,27 @@ export default function DeliveryPage() {
   const toggleExpand = (index: number) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     const newSet = new Set(expandedOrders);
-    if (newSet.has(index)) newSet.delete(index);
-    else newSet.add(index);
+    if (newSet.has(index)) {
+      newSet.delete(index);
+      setExpandedDetails((current) => {
+        const next = new Set(current);
+        next.delete(index);
+        return next;
+      });
+    } else {
+      newSet.add(index);
+    }
     setExpandedOrders(newSet);
+  };
+
+  const toggleDetails = (index: number) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedDetails((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
   };
 
   const visibleHistory = orderHistory
@@ -115,8 +219,6 @@ export default function DeliveryPage() {
       return `${name} ${ref} ${details}`.toLowerCase().includes(q);
     });
 
-  const latest = visibleHistory.length > 0 ? visibleHistory[0] : null;
-
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.background }}
@@ -127,15 +229,12 @@ export default function DeliveryPage() {
     >
       <View style={styles.headerArea}>
         <Text style={[styles.screenTitle, { color: theme.text, fontSize: textSize + 16 }]}>{t.delivery}</Text>
-        <Text style={[styles.screenSubtitle, { color: theme.textDim, fontSize: textSize - 3 }]}>
-          {t.equipmentDeliveryStatus}
-        </Text>
 
         <View style={[styles.searchBox, { backgroundColor: theme.unselectedTab }]}>
           <Ionicons name="search" size={20} color={theme.textDim} />
           <TextInput
             style={[styles.searchInput, { color: theme.text, fontSize: textSize - 1 }]}
-            placeholder={t.searchOrdersBookingsReference}
+            placeholder={t.searchPlaceholder}
             placeholderTextColor={theme.textDim + '80'}
             value={search}
             onChangeText={setSearch}
@@ -151,12 +250,12 @@ export default function DeliveryPage() {
         {showFilterMenu && (
           <View style={[styles.filterMenu, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             {[
-              ['all', 'All Active'],
-              ['orders', 'Orders'],
-              ['bookings', 'Bookings'],
-              ['processing', 'Processing'],
-              ['pending', 'Pending'],
-              ['confirmed', 'Confirmed'],
+              ['all', t.allActive],
+              ['orders', t.orders],
+              ['bookings', t.bookings],
+              ['processing', t.processing],
+              ['pending', t.pending],
+              ['confirmed', t.confirmed],
             ].map(([value, label]) => (
               <TouchableOpacity
                 key={value}
@@ -173,62 +272,9 @@ export default function DeliveryPage() {
         )}
       </View>
 
-      {latest ? (
-        <View style={[styles.heroCard, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.primary }]}>
-          <View style={styles.heroHeader}>
-            <Text style={[styles.heroType, { color: theme.primary, fontSize: textSize - 6 }]}>
-              {latest.type === 'order' ? 'LATEST ORDER' : 'LATEST BOOKING'}
-            </Text>
-            <View style={[styles.pulseDot, { backgroundColor: theme.primary }]} />
-          </View>
-
-          <Text style={[styles.heroTitle, { color: theme.text, fontSize: textSize + 6 }]}>
-            {latest.type === 'order' ? latest.name : latest.title}
-          </Text>
-
-          <View style={styles.heroGrid}>
-            <View style={styles.heroItem}>
-              <Text style={[styles.heroLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>STATUS</Text>
-              <Text style={[styles.heroValue, { color: theme.primary, fontSize: textSize - 1 }]}>
-                {latest.status || (latest.type === 'order' ? 'Processing' : 'Confirmed')}
-              </Text>
-            </View>
-            <View style={styles.heroItem}>
-              <Text style={[styles.heroLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>DATE</Text>
-              <Text style={[styles.heroValue, { color: theme.text, fontSize: textSize - 1 }]}>
-                {latest.type === 'order' ? formatDate(latest.orderTime).split(',')[0] : formatDate(latest.bookingDate).split(',')[0]}
-              </Text>
-            </View>
-          </View>
-
-          {latest.type === 'order' && latest.deliveryEta && (
-            <View style={[styles.etaBanner, { backgroundColor: theme.primaryGlow }]}>
-              <Ionicons name="time" size={18} color={theme.primary} />
-              <Text style={[styles.etaText, { color: theme.primary, fontSize: textSize - 3 }]}>
-                Delivery ETA: {latest.deliveryEta}
-              </Text>
-            </View>
-          )}
-
-          {latest.type === 'order' && latest.warehouseLocationName && (
-            <View style={[styles.etaBanner, { backgroundColor: '#f8fafc' }]}>
-              <Ionicons name="business-outline" size={18} color={theme.primary} />
-              <Text style={[styles.etaText, { color: theme.text, fontSize: textSize - 3 }]}>
-                From: {latest.warehouseLocationName}
-              </Text>
-            </View>
-          )}
-        </View>
-      ) : (
-        <View style={[styles.heroCard, { backgroundColor: theme.surface, padding: 40, alignItems: 'center', borderWidth: 2, borderColor: theme.border }]}>
-          <Ionicons name="basket-outline" size={48} color={theme.textDim} style={{ opacity: 0.2 }} />
-          <Text style={[styles.emptyHeroText, { color: theme.textDim, fontSize: textSize - 2 }]}>No active deliveries.</Text>
-        </View>
-      )}
-
       <View style={styles.historySection}>
         <View style={styles.historyHeader}>
-          <Text style={[styles.historyTitle, { color: theme.text, fontSize: textSize + 4 }]}>Timeline</Text>
+          <Text style={[styles.historyTitle, { color: theme.text, fontSize: textSize + 4 }]}>{t.orders}</Text>
           <View style={[styles.countBadge, { backgroundColor: '#F1F5F9' }]}>
             <Text style={[styles.countText, { fontSize: textSize - 4 }]}>{visibleHistory.length}</Text>
           </View>
@@ -236,25 +282,65 @@ export default function DeliveryPage() {
 
         {visibleHistory.map((entry, idx) => {
           const expanded = expandedOrders.has(idx);
+          const detailsExpanded = expandedDetails.has(idx);
           const isOrder = entry.type === 'order';
+          const imageUri = normalizeRemoteImageUrl(entry.image);
+          const imageKey = `${entry.type}:${entry.transactionId || entry.createdAt || entry.serviceId || idx}`;
+          const warehouseLocationValue = [
+            entry.warehouseLocationName || entry.warehouseLocation?.name,
+            entry.warehouseLocationAddress || entry.warehouseLocation?.address,
+          ]
+            .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+            .join(' • ') || t.notAvailable;
+          const summaryKeys = new Set([
+            'type',
+            'image',
+            'name',
+            'quantity',
+            'rentalDays',
+            'totalPrice',
+            'deliveryAddress',
+            'warehouseLocationName',
+            'warehouseLocationAddress',
+          ]);
+          const advancedEntries = Object.entries(entry)
+            .filter(([key]) => !summaryKeys.has(key))
+            .sort(([firstKey], [secondKey]) => {
+              const priority = (key: string) => key === 'transactionId' ? 0 : key === 'productId' ? 1 : 2;
+              return priority(firstKey) - priority(secondKey);
+            });
           return (
-            <TouchableOpacity
+            <View
               key={idx}
-              activeOpacity={0.9}
-              onPress={() => toggleExpand(idx)}
               style={[styles.timelineCard, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}
             >
-              <View style={styles.timelineMain}>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => toggleExpand(idx)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
+                style={styles.timelineMain}
+              >
                 <View style={[styles.timelineIcon, { backgroundColor: isOrder ? '#eff6ff' : '#f5f3ff' }]}>
-                  <Ionicons
-                    name={isOrder ? "cube-outline" : "calendar-outline"}
-                    size={20}
-                    color={isOrder ? "#3b82f6" : "#8b5cf6"}
-                  />
+                  {imageUri && !failedImages.has(imageKey) ? (
+                    <Image
+                      source={{ uri: imageUri }}
+                      style={styles.deliveryImage}
+                      resizeMode="cover"
+                      accessible={false}
+                      onError={() => setFailedImages((current) => new Set(current).add(imageKey))}
+                    />
+                  ) : (
+                    <Ionicons
+                      name={isOrder ? "cube-outline" : "calendar-outline"}
+                      size={20}
+                      color={isOrder ? "#3b82f6" : "#8b5cf6"}
+                    />
+                  )}
                 </View>
                 <View style={{ flex: 1, marginLeft: 16 }}>
                   <Text style={[styles.timelineName, { color: theme.text, fontSize: textSize - 2 }]}>
-                    {isOrder ? `${entry.name} (x${entry.quantity})` : entry.title}
+                    {isOrder ? entry.name : entry.title}
                   </Text>
                   <Text style={[styles.timelineDate, { color: theme.textDim, fontSize: textSize - 4 }]}>
                     {isOrder ? formatDate(entry.orderTime) : formatDate(entry.bookingDate)}
@@ -265,52 +351,98 @@ export default function DeliveryPage() {
                   size={18}
                   color={theme.textDim}
                 />
-              </View>
+              </TouchableOpacity>
 
               {expanded && (
-                <View style={[styles.expandedContent, { borderTopColor: '#f1f5f9' }]}>
-                  <View style={styles.detailGrid}>
-                    <View style={styles.detailItem}>
-                      <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>Reference</Text>
-                      <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 3 }]}>{isOrder ? entry.transactionId : 'N/A'}</Text>
-                    </View>
-                    <View style={styles.detailItem}>
-                      <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>Total</Text>
-                      <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 3 }]}>{isOrder ? `$${entry.totalPrice}` : 'Prepaid/Included'}</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.descriptionBox}>
-                    <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>{isOrder ? 'Delivery Address' : 'Slot Details'}</Text>
-                    <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 3 }]}>
-                      {isOrder ? entry.deliveryAddress : `${entry.timeSlot || 'Anytime'} • ${entry.description || 'No notes'}`}
-                    </Text>
-                  </View>
-
-                  {isOrder && entry.warehouseLocationName && (
-                    <View style={styles.descriptionBox}>
-                      <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>Warehouse Location</Text>
-                      <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 3 }]}>
-                        {entry.warehouseLocationName}{entry.warehouseLocationAddress ? ` • ${entry.warehouseLocationAddress}` : ''}
-                      </Text>
+                <View style={[styles.expandedContent, { borderTopColor: theme.border }]}>
+                  {isOrder && (
+                    <View style={[styles.orderSummary, { borderColor: theme.border, backgroundColor: theme.background }]}>
+                      <View style={styles.orderSummaryGrid}>
+                        <View style={styles.orderSummaryItem}>
+                          <Text style={[styles.orderSummaryLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>
+                            {t.total}
+                          </Text>
+                          <Text style={[styles.orderSummaryValue, { color: theme.text, fontSize: textSize - 3 }]}>
+                            {getOrderDetailValue('totalPrice', entry.totalPrice)}
+                          </Text>
+                        </View>
+                        <View style={styles.orderSummaryItem}>
+                          <Text style={[styles.orderSummaryLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>
+                            {t.quantity}
+                          </Text>
+                          <Text style={[styles.orderSummaryValue, { color: theme.text, fontSize: textSize - 3 }]}>
+                            {formatDetailValue(entry.quantity)}
+                          </Text>
+                        </View>
+                        <View style={styles.orderSummaryItem}>
+                          <Text style={[styles.orderSummaryLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>
+                            {t.rentalDays}
+                          </Text>
+                          <Text style={[styles.orderSummaryValue, { color: theme.text, fontSize: textSize - 3 }]}>
+                            {formatDetailValue(entry.rentalDays)}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={styles.orderSummaryItem}>
+                        <Text style={[styles.orderSummaryLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>
+                          {t.warehouseLocation}
+                        </Text>
+                        <Text style={[styles.orderSummaryValue, { color: theme.text, fontSize: textSize - 3 }]}>
+                          {formatDetailValue(entry.warehouseLocationName)}
+                        </Text>
+                      </View>
+                      <View style={styles.orderSummaryItem}>
+                        <Text style={[styles.orderSummaryLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>
+                          {t.deliveryAddress}
+                        </Text>
+                        <Text style={[styles.orderSummaryValue, { color: theme.text, fontSize: textSize - 3 }]}>
+                          {formatDetailValue(entry.deliveryAddress)}
+                        </Text>
+                      </View>
                     </View>
                   )}
 
-                  <View style={[styles.statusRow, { backgroundColor: '#f8fafc' }]}>
-                    <Text style={[styles.statusLabel, { color: theme.textDim, fontSize: textSize - 5 }]}>Final Status</Text>
-                    <View style={[styles.statusBadge, { backgroundColor: theme.primaryGlow }]}>
-                      <Text style={[styles.statusText, { color: theme.primary, fontSize: textSize - 6 }]}>{entry.status || 'Confirmed'}</Text>
+                  <TouchableOpacity
+                    onPress={() => toggleDetails(idx)}
+                    activeOpacity={0.75}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: detailsExpanded }}
+                    style={[styles.advancedToggle, { borderColor: theme.border, backgroundColor: theme.background }]}
+                  >
+                    <Ionicons name="list-outline" size={16} color={theme.primary} />
+                    <Text style={[styles.advancedToggleText, { color: theme.text, fontSize: textSize - 5 }]}>
+                      {t.advancedDetails}
+                    </Text>
+                    <Ionicons
+                      name={detailsExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={16}
+                      color={theme.textDim}
+                    />
+                  </TouchableOpacity>
+
+                  {detailsExpanded && (
+                    <View style={[styles.advancedDetailsList, { borderColor: theme.border }]}>
+                      {advancedEntries.map(([key, value]) => (
+                        <View key={key} style={[styles.advancedDetailRow, { borderBottomColor: theme.border }]}>
+                          <Text style={[styles.detailLabel, { color: theme.textDim, fontSize: textSize - 6 }]}>
+                            {getDetailLabel(key)}
+                          </Text>
+                          <Text style={[styles.detailValue, { color: theme.text, fontSize: textSize - 3 }]}>
+                            {getOrderDetailValue(key, value)}
+                          </Text>
+                        </View>
+                      ))}
                     </View>
-                  </View>
+                  )}
                 </View>
               )}
-            </TouchableOpacity>
+            </View>
           );
         })}
         {visibleHistory.length === 0 && (
           <View style={[styles.timelineCard, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, alignItems: 'center' }]}>
             <Ionicons name="hourglass-outline" size={32} color={theme.textDim} style={{ opacity: 0.4 }} />
-            <Text style={[styles.emptyHeroText, { color: theme.textDim, fontSize: textSize - 2, marginTop: 8 }]}>No active deliveries.</Text>
+            <Text style={[styles.emptyHeroText, { color: theme.textDim, fontSize: textSize - 2, marginTop: 8 }]}>{t.noActiveDeliveries}</Text>
           </View>
         )}
       </View>
@@ -320,7 +452,7 @@ export default function DeliveryPage() {
 
 const styles = StyleSheet.create({
   headerArea: { marginTop: 80, marginBottom: 20, paddingHorizontal: 20 },
-  screenTitle: { fontSize: 32, fontWeight: '900', letterSpacing: -0.5 },
+  screenTitle: { fontSize: 32, fontWeight: '900', letterSpacing: -0.5, marginBottom: 24 },
   screenSubtitle: { fontSize: 13, fontWeight: '600', marginTop: 4, marginBottom: 24 },
   searchBox: {
     flexDirection: 'row',
@@ -355,62 +487,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 10,
     borderRadius: 10,
-  },
-  heroCard: {
-    marginHorizontal: 20,
-    padding: 24,
-    borderRadius: 32,
-    marginBottom: 32,
-  },
-  heroHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  heroType: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-  },
-  pulseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  heroTitle: {
-    fontSize: 22,
-    fontWeight: '900',
-    marginBottom: 20,
-  },
-  heroGrid: {
-    flexDirection: 'row',
-    gap: 32,
-    marginBottom: 20,
-  },
-  heroItem: {
-    flex: 1,
-  },
-  heroLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    marginBottom: 4,
-    letterSpacing: 0.5,
-  },
-  heroValue: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  etaBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 16,
-    gap: 8,
-  },
-  etaText: {
-    fontSize: 13,
-    fontWeight: '800',
   },
   emptyHeroText: {
     fontSize: 14,
@@ -452,9 +528,14 @@ const styles = StyleSheet.create({
   timelineIcon: {
     width: 44,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 22,
+    overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  deliveryImage: {
+    width: '100%',
+    height: '100%',
   },
   timelineName: {
     fontSize: 14,
@@ -470,12 +551,54 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     borderTopWidth: 1,
   },
-  detailGrid: {
-    flexDirection: 'row',
-    marginBottom: 16,
+  orderSummary: {
+    borderWidth: 1,
+    borderRadius: 12,
+    marginBottom: 12,
+    padding: 12,
   },
-  detailItem: {
+  orderSummaryGrid: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 10,
+  },
+  orderSummaryItem: {
     flex: 1,
+    minWidth: 0,
+    marginBottom: 10,
+  },
+  orderSummaryLabel: {
+    fontWeight: '700',
+    marginBottom: 3,
+    textTransform: 'uppercase',
+  },
+  orderSummaryValue: {
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  advancedToggle: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  advancedToggleText: {
+    fontWeight: '700',
+    marginHorizontal: 7,
+    flexShrink: 1,
+  },
+  advancedDetailsList: {
+    borderLeftWidth: 2,
+    marginTop: 10,
+    marginLeft: 7,
+    paddingLeft: 12,
+  },
+  advancedDetailRow: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
   },
   detailLabel: {
     fontSize: 10,
@@ -487,27 +610,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  descriptionBox: {
-    marginBottom: 16,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 10,
-    borderRadius: 12,
-  },
-  statusLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '900',
-  }
 });

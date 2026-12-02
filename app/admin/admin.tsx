@@ -1,5 +1,7 @@
 import { ThemeContext } from '@/contexts/ThemeContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { getFontSizeValue } from '@/utils/fontSizes';
+import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useContext } from 'react';
@@ -8,6 +10,8 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 export default function Admin() {
     const router = useRouter();
     const { theme } = useContext(ThemeContext);
+    const { lang } = useLanguage();
+    const t = homeTranslations[lang];
     const textSize = getFontSizeValue('medium');
 
     const menuItems = [
@@ -19,6 +23,7 @@ export default function Admin() {
         { title: 'Escort Certs', icon: 'ribbon-outline', route: './admin_certifications', color: '#06b6d4' },
         { title: 'Hospital Catalog', icon: 'hospital-outline', route: './admin_hospitals', color: '#10b981' },
         { title: 'Inbox', icon: 'mail-open-outline', route: './admin_support', color: '#ec4899' },
+        { title: t.resetUserHistory, icon: 'refresh-circle-outline', route: './admin_reset_history', color: '#ef4444' },
     ];
 
     return (

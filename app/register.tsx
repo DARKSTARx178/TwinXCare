@@ -23,12 +23,7 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [userType, setUserType] = useState<'standard' | 'escort'>('standard');
   const [error, setError] = useState('');
-  const userTypeOptions = [
-    { label: t.senior, value: 'standard' },
-    { label: t.escortVolunteer, value: 'escort' }
-  ] as const;
 
   const handleRegister = async () => {
     setError('');
@@ -46,7 +41,7 @@ export default function Register() {
         username,
         email,
         role: 'user',
-        userType,
+        userType: 'standard',
         createdAt: new Date(),
         history: [],
         booking: [],
@@ -70,9 +65,6 @@ export default function Register() {
         </View>
 
         <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>{t.createAccount}</Text>
-        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 2 }]}>
-          {t.joinCommunity}
-        </Text>
 
         {error ? (
           <View style={styles.errorContainer}>
@@ -81,7 +73,6 @@ export default function Register() {
         ) : null}
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.username}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="person-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
@@ -96,7 +87,6 @@ export default function Register() {
         </View>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.emailAddress}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="mail-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
@@ -112,42 +102,17 @@ export default function Register() {
         </View>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.password}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="lock-closed-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
-              placeholder="••••••••"
+              placeholder={t.password}
               placeholderTextColor="#94a3b8"
               secureTextEntry
               value={password}
               onChangeText={setPassword}
             />
           </View>
-        </View>
-
-        <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6, alignSelf: 'flex-start', marginBottom: 12 }]}>{t.signingUpAs}</Text>
-        <View style={{ flexDirection: 'row', width: '100%', justifyContent: 'space-between', marginBottom: 20 }}>
-          {userTypeOptions.map((opt) => (
-            <TouchableOpacity
-              key={opt.value}
-              onPress={() => setUserType(opt.value)}
-              style={[
-                styles.userTypeButton,
-                userType === opt.value
-                  ? { borderColor: theme.primary, borderWidth: 2, backgroundColor: theme.surface }
-                  : { borderColor: theme.border, borderWidth: 2, backgroundColor: theme.surface }
-              ]}
-            >
-              <Text style={{
-                color: userType === opt.value ? theme.primary : theme.textDim,
-                fontWeight: userType === opt.value ? '800' : '600',
-                fontSize: textSize - 2,
-              }}>
-                {opt.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
         </View>
 
         <TouchableOpacity
@@ -209,7 +174,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontWeight: "800",
-    marginBottom: 8,
+    marginBottom: 20,
   },
   subtitle: {
     textAlign: 'center',
@@ -254,16 +219,6 @@ const styles = StyleSheet.create({
   buttonText: {
     color: "#FFFFFF",
     fontWeight: "800",
-  },
-  userTypeButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderWidth: 2,
-    borderColor: '#e2e8f0',
-    borderRadius: 14,
-    alignItems: 'center',
-    marginHorizontal: 4,
-    backgroundColor: 'transparent'
   },
   errorContainer: {
     width: '100%',

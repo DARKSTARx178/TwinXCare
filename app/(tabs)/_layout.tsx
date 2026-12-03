@@ -12,6 +12,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, Keyboard, PanResponder, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const allowedRoutes = ['/profile', '/helpdocs', '/settings', '/explore', '/delivery', '/index'] as const;
@@ -127,9 +128,9 @@ function TabLayout({ onHeaderSwipe }: { onHeaderSwipe?: () => void }) {
                       : '?'}
                   </Text>
                 ) : (
-                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#e2e8f0', justifyContent: 'center', alignItems: 'center' }}>
-                    <Text style={{ color: '#64748b', fontWeight: '800', fontSize: Math.max(14, textSize - 6) }}>?</Text>
-                  </View>
+                    <View style={[styles.avatar, { backgroundColor: '#f1f5f9' }]}>
+                      <Ionicons name="person-outline" size={38} color="#94a3b8" />
+                    </View>
                 )}
               </TouchableOpacity>
             </View>
@@ -556,7 +557,7 @@ export default function RootLayout() {
     <View style={{ flex: 1, paddingTop: insets.top }}>
       <TabLayout onHeaderSwipe={toggleAIMode} />
 
-      {aiMode ? (
+      {/* {aiMode ? (
         <AIOverlay
           visible={aiMode}
           aiInput={aiInput}
@@ -572,8 +573,18 @@ export default function RootLayout() {
           onAIClick={handleAIFloatingIslandClick}
           onCloseAIMode={() => setAIMode(false)}
         />
-      ) : null}
+      ) : null} */}
 
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});

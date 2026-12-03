@@ -3,22 +3,118 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { getFontSizeValue } from '@/utils/fontSizes';
 import { homeTranslations } from '@/utils/translations';
-import React, { useContext, useEffect, useRef } from 'react';
-import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Image, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+const LOADING_PHRASES = [
+  { text: 'Mining diamonds', chance: 25 },
+  { text: 'Brewing coffee', chance: 25 },
+  { text: 'Cleaning equipment', chance: 25 },
+  { text: 'Starting the van', chance: 25 },
+  { text: 'Printing labels', chance: 25 },
+  { text: 'Feeding the dog', chance: 25 },
+  { text: 'Applying discounts', chance: 25},
+  { text: 'Sorting packages', chance: 25 },
+  { text: 'Baking cookies', chance: 25 },
+  { text: 'Converting prices', chance: 25 },
+  { text: 'Checking inventory', chance: 25 },
+  { text: 'Crossing customs', chance: 25 },
+  { text: 'Watering the plants', chance: 25 },
+  { text: 'Styling buttons', chance: 25 },
+  { text: 'Soldering capacitors', chance: 25 },
+  { text: 'Buying RAM', chance: 25 },
+  { text: 'Battling Daemons', chance: 25 },
+  { text: 'Dyeing Bluetooth red', chance: 25 },
+  { text: 'Fluffing pillows', chance: 25 },
+  { text: 'Sharpening pencils', chance: 25 },
+  { text: 'Polishing shoes', chance: 25 },
+  { text: 'Tuning the piano', chance: 25 },
+  { text: '3D printing', chance: 25 },
+  { text: 'Translating languages', chance: 25 },
+  { text: 'Constructing malls', chance: 25 },
+  { text: 'Renovating offices', chance: 25 },
+  { text: 'Recycling paper', chance: 25 },
+  { text: 'Repairing escalators', chance: 25 },
+  { text: 'Printing PCBs', chance: 25 },
+  { text: 'Uncutting avocados', chance: 25 },
+  { text: 'Stamping letters', chance: 25 },
+  { text: 'Casting spells', chance: 25 },
+  { text: 'Opening apertures', chance: 25 },
+  { text: 'Buying earbuds', chance: 25 },
+  { text: 'Woodworking', chance: 25 },
+  { text: 'Caulking servers', chance: 25 },
+  { text: 'Clearance for takeoff', chance: 25 },
+  { text: 'Painting flaps', chance: 25 },
+  { text: 'Feeding engines', chance: 25 },
+  { text: 'Finding a playlist', chance: 25 },
+  { text: 'Pranking dalmatians', chance: 25 },
+  { text: 'McDonalds meetup', chance: 1 },
+];
+
+const LOADING_PHRASE_INTERVAL_MS = 2000;
+
+const createLoadingPhraseQueue = () => {
+  const remaining = [...LOADING_PHRASES];
+  const queue: string[] = [];
+
+  while (remaining.length > 0) {
+    const totalChance = remaining.reduce((total, phrase) => total + phrase.chance, 0);
+    let roll = Math.random() * totalChance;
+    let selectedIndex = remaining.findIndex((phrase) => {
+      roll -= phrase.chance;
+      return roll < 0;
+    });
+
+    if (selectedIndex < 0) selectedIndex = 0;
+    queue.push(remaining.splice(selectedIndex, 1)[0].text);
+  }
+
+  return queue;
+};
+
+export type PermissionStatus = 'checking' | 'granted' | 'notGranted' | 'blocked' | 'unavailable';
+
+export type PermissionCheck = {
+  label: string;
+  status: PermissionStatus;
+};
 
 type Props = {
   message?: string;
+  permissionChecks?: PermissionCheck[];
+  internetAvailable?: boolean | null;
+  updateInfo?: {
+    detail: string;
+    buttonLabel: string;
+    url: string;
+  };
 };
 
-export default function SplashScreen({ message }: Props) {
+export default function SplashScreen({ message, permissionChecks = [], internetAvailable, updateInfo }: Props) {
   const { theme } = useContext(ThemeContext);
   const { lang } = useLanguage();
   const { fontSize } = useAccessibility();
   const textSize = getFontSizeValue(fontSize);
   const t = homeTranslations[lang];
+  const [loadingPhraseQueue] = useState(createLoadingPhraseQueue);
+  const [loadingPhraseIndex, setLoadingPhraseIndex] = useState(0);
+  const loadingPhrase = loadingPhraseQueue[loadingPhraseIndex];
   const scale = useRef(new Animated.Value(0.98)).current;
   const fadeIn = useRef(new Animated.Value(0)).current;
-  const dotAnims = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
+  const dotAnims = useMemo(
+    () => [new Animated.Value(0), new Animated.Value(0), new Animated.Value(0)],
+    [],
+  );
+
+  useEffect(() => {
+    if (loadingPhraseIndex >= loadingPhraseQueue.length - 1) return;
+    const phraseTimer = setTimeout(() => {
+      setLoadingPhraseIndex((index) => index + 1);
+    }, LOADING_PHRASE_INTERVAL_MS);
+
+    return () => clearTimeout(phraseTimer);
+  }, [loadingPhraseIndex, loadingPhraseQueue.length]);
 
   useEffect(() => {
     const logoLoop = Animated.loop(
@@ -62,8 +158,39 @@ export default function SplashScreen({ message }: Props) {
 
       <View style={styles.textContainer}>
         <Animated.Text style={[styles.title, { color: theme.text, fontSize: textSize + 6, opacity: fadeIn }]}>TwinXCare</Animated.Text>
-        <Animated.Text style={[styles.message, { color: theme.textDim, fontSize: textSize - 4, opacity: fadeIn, textAlign: 'center' }]}>{message || t.authenticatingSession}</Animated.Text>
+        <Text style={[styles.loadingPhrase, { color: theme.primary, fontSize: textSize - 2 }]}>
+          {loadingPhrase}...
+        </Text>
+        {internetAvailable === false && (
+          <View style={styles.offlineNotice}>
+            <Ionicons name="cloud-offline-outline" size={16} color={theme.warning} />
+            <Text style={[styles.offlineNoticeText, { color: theme.warning, fontSize: textSize - 6 }]}>
+              Going offline
+            </Text>
+          </View>
+        )}
       </View>
+
+      {updateInfo && (
+        <View style={styles.updateInfo}>
+          <Text style={[styles.updateDetail, { color: theme.textDim, fontSize: textSize - 4 }]}>
+            {updateInfo.detail}
+          </Text>
+          <TouchableOpacity
+            style={[styles.updateButton, { backgroundColor: theme.primary }]}
+            onPress={() => {
+              Linking.openURL(updateInfo.url).catch((error) => {
+                console.warn('Failed to open app update link', error);
+              });
+            }}
+            accessibilityRole="link"
+          >
+            <Text style={[styles.updateButtonText, { color: '#fff', fontSize: textSize - 2 }]}>
+              {updateInfo.buttonLabel}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       <View style={styles.loaderWrap} pointerEvents="none">
         <View style={styles.dotsRow}>
@@ -123,6 +250,54 @@ const styles = StyleSheet.create({
     marginTop: 6,
     opacity: 0.7,
   },
+  loadingPhrase: {
+    fontWeight: '800',
+    marginTop: 12,
+  },
+  offlineNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  offlineNoticeText: { fontWeight: '700' },
+  updateInfo: {
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 320,
+    marginBottom: 18,
+  },
+  updateDetail: {
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  updateButton: {
+    minHeight: 46,
+    marginTop: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  updateButtonText: { fontWeight: '800' },
+  permissionList: {
+    width: '100%',
+    maxWidth: 280,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginBottom: 16,
+  },
+  permissionRow: {
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  permissionLabel: { flex: 1, fontWeight: '700' },
+  permissionStatus: { fontWeight: '600' },
   loaderWrap: {
     justifyContent: 'center',
     height: 48,

@@ -1,22 +1,23 @@
-import { AccessibilityProvider, useAccessibility } from '@/contexts/AccessibilityContext';
+import { AccessibilityProvider } from '@/contexts/AccessibilityContext';
 import { AIAssistantProvider } from '@/contexts/AIAssistantContext';
 import { LanguageProvider, useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext, ThemeProvider } from '@/contexts/ThemeContext';
 import { auth, db } from '@/firebase/firebase';
 import { APP_VERSION } from '@/utils/appversion';
-import { getFontSizeValue } from '@/utils/fontSizes';
-import { enforceSessionExpiry } from '@/utils/sessionSecurity';
 import { homeTranslations } from '@/utils/translations';
+import * as Location from 'expo-location';
+import * as Network from 'expo-network';
+import * as Notifications from 'expo-notifications';
 import { Slot } from 'expo-router';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useContext, useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
-import { Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import NotificationsSetup from './notifs/notifs-setup';
-import SplashScreen from './SplashScreen';
+import SplashScreen, { type PermissionCheck } from './SplashScreen';
 
 function SystemNavigationBar() {
   const { theme } = useContext(ThemeContext);
@@ -34,13 +35,23 @@ function SystemNavigationBar() {
 function RootLayoutContent() {
   const { theme } = useContext(ThemeContext);
   const { lang } = useLanguage();
-  const { fontSize } = useAccessibility();
-  const textSize = getFontSizeValue(fontSize);
   const t = homeTranslations[lang];
   const [checking, setChecking] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
+  const [permissionsChecked, setPermissionsChecked] = useState(false);
+  const [networkChecked, setNetworkChecked] = useState(false);
+  const [internetAvailable, setInternetAvailable] = useState<boolean | null>(null);
+  const [permissionChecks, setPermissionChecks] = useState<PermissionCheck[]>([
+    { label: 'Location', status: 'checking' },
+    { label: 'Notifications', status: 'checking' },
+  ]);
   const [blocked, setBlocked] = useState(false);
   const [remoteVersion, setRemoteVersion] = useState<string | null>(null);
   const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    return onAuthStateChanged(auth, () => setAuthReady(true));
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -78,51 +89,100 @@ function RootLayoutContent() {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      try {
-        await enforceSessionExpiry(user);
-      } catch (error) {
-        console.warn('Session expiry check failed', error);
-      }
-    });
+    let mounted = true;
 
-    return unsubscribe;
+    (async () => {
+      try {
+        const networkState = await Network.getNetworkStateAsync();
+        if (mounted) {
+          setInternetAvailable(
+            networkState.isInternetReachable ??
+              (networkState.isConnected === false ? false : null),
+          );
+        }
+      } catch (error) {
+        console.warn('Internet connectivity check failed', error);
+        if (mounted) setInternetAvailable(null);
+      } finally {
+        if (mounted) setNetworkChecked(true);
+      }
+    })();
+
+    return () => { mounted = false; };
   }, []);
 
   useEffect(() => {
-    if (!checking) {
-      const t = setTimeout(() => setShowSplash(false), 750);
-      return () => clearTimeout(t);
-    }
-  }, [checking]);
+    let mounted = true;
 
-  if (checking) {
-    return <SplashScreen message={t.checkingVersion} />;
+    const checkPermission = async (
+      label: string,
+      readPermission: () => Promise<{ status: string; canAskAgain: boolean }>,
+    ): Promise<PermissionCheck> => {
+      try {
+        const permission = await readPermission();
+        const status = permission.status === 'granted'
+          ? 'granted'
+          : permission.canAskAgain
+            ? 'notGranted'
+            : 'blocked';
+        return { label, status };
+      } catch (error) {
+        console.warn(`Failed to check ${label.toLowerCase()} permission`, error);
+        return { label, status: 'unavailable' };
+      }
+    };
+
+    Promise.all([
+      checkPermission('Location', () => Location.getForegroundPermissionsAsync()),
+      checkPermission('Notifications', () => Notifications.getPermissionsAsync()),
+    ]).then((checks) => {
+      if (!mounted) return;
+      setPermissionChecks(checks);
+      setPermissionsChecked(true);
+    });
+
+    return () => { mounted = false; };
+  }, []);
+
+  useEffect(() => {
+    if (checking || !permissionsChecked || !networkChecked) return;
+    const t = setTimeout(() => setShowSplash(false), 750);
+    return () => clearTimeout(t);
+  }, [checking, permissionsChecked, networkChecked]);
+
+  if (checking || !permissionsChecked || !networkChecked || !authReady) {
+    return (
+      <SplashScreen
+        message={t.checkingVersion}
+        permissionChecks={permissionChecks}
+        internetAvailable={internetAvailable}
+      />
+    );
   }
 
   if (blocked) {
-    const playStoreUrl = `https://play.google.com/store/apps/details?id=com.darkstarx178.TwinXCare`;
     return (
-      <View style={[styles.center, { backgroundColor: theme.background, padding: 24 }]}>
-        <Text style={{ color: theme.text, fontWeight: 'bold', fontSize: Math.max(18, textSize - 2), marginBottom: 12 }}>{t.updateRequired}</Text>
-        <Text style={{ color: theme.text, textAlign: 'center', marginBottom: 20, fontSize: Math.max(14, textSize - 6) }}>
-          {t.versionOutOfDate.replace('{current}', APP_VERSION).replace('{latest}', remoteVersion ?? APP_VERSION)}
-        </Text>
-        <TouchableOpacity
-          style={[styles.updateButton, { backgroundColor: theme.primary }]}
-          onPress={() => Linking.openURL(playStoreUrl)}
-          accessibilityRole="button"
-        >
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: Math.max(14, textSize - 2) }}>
-            {t.updateOnGooglePlay}
-          </Text>
-        </TouchableOpacity>
-      </View>
+      <SplashScreen
+        message={t.updateRequired}
+        permissionChecks={permissionChecks}
+        internetAvailable={internetAvailable}
+        updateInfo={{
+          detail: t.versionOutOfDate.replace('{current}', APP_VERSION).replace('{latest}', remoteVersion ?? APP_VERSION),
+          buttonLabel: t.updateOnGooglePlay,
+          url: 'https://play.google.com/store/apps/details?id=com.darkstarx178.TwinXCare',
+        }}
+      />
     );
   }
 
   if (showSplash) {
-    return <SplashScreen message={t.done} />;
+    return (
+      <SplashScreen
+        message={t.done}
+        permissionChecks={permissionChecks}
+        internetAvailable={internetAvailable}
+      />
+    );
   }
 
   return (
@@ -133,17 +193,6 @@ function RootLayoutContent() {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  updateButton: {
-    alignItems: 'center',
-    borderRadius: 12,
-    marginTop: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-  },
-});
 
 export default function RootLayout() {
   return (

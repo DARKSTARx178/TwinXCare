@@ -7,7 +7,6 @@ import { signOut } from 'firebase/auth';
 import React, { useContext } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { auth } from '../firebase/firebase';
-import { clearSessionStamp } from '@/utils/sessionSecurity';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { homeTranslations } from '@/utils/translations';
 
@@ -21,7 +20,6 @@ const Logout: React.FC = () => {
 
   const handleLogout = async () => {
     try {
-      await clearSessionStamp();
       await signOut(auth);
       Alert.alert(t.signedOut, t.signedOutSuccessfully);
       router.replace('/login');

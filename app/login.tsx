@@ -2,7 +2,6 @@ import { useAccessibility } from "@/contexts/AccessibilityContext";
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from "@/contexts/ThemeContext";
 import { getFontSizeValue } from "@/utils/fontSizes";
-import { markSessionStarted } from "@/utils/sessionSecurity";
 import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -31,7 +30,6 @@ const Login: React.FC = () => {
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      await markSessionStarted();
       router.replace("/profile");
     } catch (e: any) {
       console.error("Login error:", e);
@@ -47,11 +45,7 @@ const Login: React.FC = () => {
           <Ionicons name="shield-checkmark" size={40} color={theme.primary} />
         </View>
 
-        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>{t.welcomeBack}</Text>
-        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 2 }]}>
-          {t.signInToAccount}
-        </Text>
-
+        <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>{t.signIn}</Text>
         {error ? (
           <View style={styles.errorContainer}>
             <Text style={[styles.errorText, { fontSize: textSize - 3 }]}>{error}</Text>
@@ -59,7 +53,6 @@ const Login: React.FC = () => {
         ) : null}
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.emailAddress}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="mail-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
@@ -75,12 +68,11 @@ const Login: React.FC = () => {
         </View>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.password}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="lock-closed-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
-              placeholder="••••••••"
+              placeholder={t.password}
               placeholderTextColor="#94a3b8"
               secureTextEntry
               value={password}
@@ -148,7 +140,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontWeight: "800",
-    marginBottom: 8,
+    marginBottom: 20,
   },
   subtitle: {
     textAlign: 'center',
@@ -157,7 +149,7 @@ const styles = StyleSheet.create({
   },
   inputWrapper: {
     width: '100%',
-    marginBottom: 16,
+    marginVertical: 6,
   },
   label: {
     fontSize: 12,
@@ -179,7 +171,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 12,
     fontSize: 16,
     fontWeight: '500',
   },
@@ -188,7 +180,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 16,
     alignItems: "center",
-    marginTop: 16,
+    marginTop: 20,
   },
   buttonText: {
     color: "#FFFFFF",

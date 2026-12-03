@@ -3,7 +3,6 @@ import { useAIAssistant } from '@/contexts/AIAssistantContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from "@/contexts/ThemeContext";
 import { getFontSizeValue } from "@/utils/fontSizes";
-import { clearSessionStamp } from "@/utils/sessionSecurity";
 import { homeTranslations } from '@/utils/translations';
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
@@ -88,7 +87,6 @@ export default function Profile() {
 
   const handleLogout = async () => {
     try {
-      await clearSessionStamp();
       await signOut(auth);
       Alert.alert(t.signedOut, t.signedOutSuccessfully);
     } catch (error) {
@@ -105,8 +103,7 @@ export default function Profile() {
   };
 
   const menuItems = [
-    { icon: "key-outline", label: t.changePasswordMenu, onPress: () => router.push("/change-password") },
-    { icon: "help-circle-outline", label: t.helpMenu, onPress: handleOpenHelp },
+    user && { icon: "key-outline", label: t.changePasswordMenu, onPress: () => router.push("/change-password") },
     user && { icon: "log-out-outline", label: t.signOut, onPress: handleLogout, isLogout: true },
   ].filter(Boolean) as {
     icon: string;
@@ -134,11 +131,6 @@ export default function Profile() {
               <Text style={[styles.userName, { color: theme.text, fontSize: textSize + 8 }]}>
                 {username || (user.email ? user.email.split('@')[0] : t.userRole)}
               </Text>
-              <View style={[styles.roleBadge, { backgroundColor: role === 'admin' ? '#fee2e2' : 'rgba(129, 173, 231, 0.1)' }]}>
-                <Text style={[styles.roleText, { color: role === 'admin' ? '#ef4444' : theme.primary, fontSize: textSize - 6 }]}>
-                  {role === 'admin' ? t.adminRole : t.userRole}
-                </Text>
-              </View>
             </View>
 
             {role === "admin" && (
@@ -146,7 +138,6 @@ export default function Profile() {
                 style={[styles.adminButton, { borderColor: theme.primary, borderWidth: 2, backgroundColor: theme.surface }]}
                 onPress={handleAdminMode}
               >
-                <Ionicons name="shield-half-outline" size={20} color={theme.primary} style={{ marginRight: 8 }} />
                 <Text style={{ color: theme.primary, fontWeight: "800", fontSize: textSize - 2 }}>{t.adminPages}</Text>
               </TouchableOpacity>
             )}
@@ -157,41 +148,42 @@ export default function Profile() {
               <Ionicons name="person-outline" size={50} color="#94a3b8" />
             </View>
             <Text style={[styles.userName, { color: theme.text, fontSize: textSize + 8 }]}>{t.guest}</Text>
-            <Text style={{ color: theme.textDim, fontSize: textSize - 2, marginBottom: 20, textAlign: 'center' }}>{t.signInForMore}</Text>
 
             <View style={styles.authRow}>
               <TouchableOpacity style={[styles.authButton, { borderColor: theme.primary, borderWidth: 2, backgroundColor: theme.surface }]} onPress={handleLogin}>
                 <Text style={[styles.authButtonText, { color: theme.primary, fontSize: textSize - 2 }]}>{t.signIn}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.authButtonOutline, { borderColor: theme.primary, borderWidth: 2, backgroundColor: theme.surface }]} onPress={handleRegister}>
-                <Text style={[styles.authButtonOutlineText, { color: theme.primary, fontSize: textSize - 2 }]}>{t.register}</Text>
+                <Text style={[styles.authButtonOutlineText, { color: theme.primary, fontSize: textSize - 2 }]}>{t.createAccount}</Text>
               </TouchableOpacity>
             </View>
           </>
         )}
       </View>
 
-      <View style={[styles.menuCard, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
-        {menuItems.map((item, index) => (
-          <TouchableOpacity
-            key={index}
-            style={[styles.menuItem, index === menuItems.length - 1 && { borderBottomWidth: 0 }]}
-            onPress={item.onPress}
-          >
-            <View style={[styles.menuIconContainer, { backgroundColor: item.isLogout ? 'rgba(239, 68, 68, 0.1)' : 'rgba(129, 173, 231, 0.08)' }]}>
-              <Ionicons
-                name={item.icon as any}
-                size={22}
-                color={item.isLogout ? "#ef4444" : theme.primary}
-              />
-            </View>
-            <Text style={[styles.menuLabel, { color: item.isLogout ? "#ef4444" : theme.text, fontSize: textSize }]}>
-              {item.label}
-            </Text>
-            <Ionicons name="chevron-forward" size={20} color={theme.textDim} style={{ marginLeft: 'auto' }} />
-          </TouchableOpacity>
-        ))}
-      </View>
+      {menuItems.length > 0 && (
+        <View style={[styles.menuCard, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
+          {menuItems.map((item, index) => (
+            <TouchableOpacity
+              key={index}
+              style={[styles.menuItem, index === menuItems.length - 1 && { borderBottomWidth: 0 }]}
+              onPress={item.onPress}
+            >
+              <View style={[styles.menuIconContainer, { backgroundColor: item.isLogout ? 'rgba(239, 68, 68, 0.1)' : 'rgba(129, 173, 231, 0.08)' }]}>
+                <Ionicons
+                  name={item.icon as any}
+                  size={22}
+                  color={item.isLogout ? "#ef4444" : theme.primary}
+                />
+              </View>
+              <Text style={[styles.menuLabel, { color: item.isLogout ? "#ef4444" : theme.text, fontSize: textSize }]}>
+                {item.label}
+              </Text>
+              <Ionicons name="chevron-forward" size={20} color={theme.textDim} style={{ marginLeft: 'auto' }} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
 
       {user && firestoreId && (
         <View style={styles.copyRow}>
@@ -234,11 +226,10 @@ const styles = StyleSheet.create({
   },
   userInfo: {
     alignItems: 'center',
-    marginBottom: 20,
   },
   userName: {
     fontWeight: "800",
-    marginBottom: 8,
+    marginBottom: 20,
   },
   roleBadge: {
     paddingHorizontal: 12,
@@ -280,7 +271,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   menuCard: {
-    padding: 12,
+    padding: 8,
     borderRadius: 28,
   },
   menuItem: {

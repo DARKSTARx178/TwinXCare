@@ -72,17 +72,13 @@ export default function ChangePassword() {
         </View>
 
         <Text style={[styles.title, { color: theme.text, fontSize: textSize + 10 }]}>{t.changePasswordTitle}</Text>
-        <Text style={[styles.subtitle, { color: theme.textDim, fontSize: textSize - 2 }]}>
-          {t.updateYourPassword}
-        </Text>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.currentPassword}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="lock-closed-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
-              placeholder="••••••••"
+              placeholder={t.currentPassword}
               placeholderTextColor="#94a3b8"
               secureTextEntry
               value={currentPw}
@@ -93,12 +89,11 @@ export default function ChangePassword() {
         </View>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.newPassword}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="shield-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
-              placeholder="••••••••"
+              placeholder={t.newPassword}
               placeholderTextColor="#94a3b8"
               secureTextEntry
               value={newPw}
@@ -109,12 +104,11 @@ export default function ChangePassword() {
         </View>
 
         <View style={styles.inputWrapper}>
-          <Text style={[styles.label, { color: theme.textDim, fontSize: textSize - 6 }]}>{t.confirmNewPassword}</Text>
           <View style={[styles.inputContainer, { borderColor: theme.border }]}>
             <Ionicons name="checkmark-done-circle-outline" size={20} color={theme.textDim} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, { color: theme.text, fontSize: textSize - 2 }]}
-              placeholder="••••••••"
+              placeholder={t.confirmNewPassword}
               placeholderTextColor="#94a3b8"
               secureTextEntry
               value={confirmPw}
@@ -135,7 +129,6 @@ export default function ChangePassword() {
           ) : (
             <>
               <Text style={[styles.buttonText, { color: theme.primary, fontSize: textSize - 2 }]}>{t.updatePassword}</Text>
-              <Ionicons name="arrow-forward" size={18} color={theme.primary} style={{ marginLeft: 8 }} />
             </>
           )}
         </TouchableOpacity>
@@ -185,7 +178,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontWeight: "800",
-    marginBottom: 8,
+    marginBottom: 20,
   },
   subtitle: {
     textAlign: 'center',

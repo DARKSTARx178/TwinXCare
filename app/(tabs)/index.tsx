@@ -1,4 +1,3 @@
-import OrderHistoryWidget from '@/components/OrderHistoryWidget';
 import { useAccessibility } from '@/contexts/AccessibilityContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
@@ -6,9 +5,10 @@ import { auth, db } from '@/firebase/firebase';
 import { getFontSizeValue } from '@/utils/fontSizes';
 import { homeTranslations } from '@/utils/translations';
 import { useRouter } from 'expo-router';
+import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import React, { useContext, useEffect, useState } from 'react';
-import { Dimensions, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 
 export default function HomeScreen() {
@@ -16,7 +16,8 @@ export default function HomeScreen() {
   const { theme } = useContext(ThemeContext);
   const textSize = getFontSizeValue(fontSize);
   const router = useRouter();
-  const screenWidth = Dimensions.get('window').width;
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const compactLayout = screenHeight < 800;
   const responsiveText = (base: number) => Math.max(base * (screenWidth / 400), base * 0.85);
 
   const [user, setUser] = useState<any>(null);
@@ -26,8 +27,9 @@ export default function HomeScreen() {
   const welcomeText = userName ? `${t.welcome} ${userName}` : t.welcome;
 
   useEffect(() => {
-    const checkUser = async () => {
-      const currentUser = auth.currentUser;
+    let mounted = true;
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (!mounted) return;
       if (!currentUser) {
         setUser(null);
         setUserName(null);
@@ -39,79 +41,84 @@ export default function HomeScreen() {
       try {
         const userRef = doc(db, 'users', currentUser.uid);
         const userSnap = await getDoc(userRef);
-
-        if (userSnap.exists()) {
-          const data = userSnap.data();
-          setUserName(data.username || currentUser.displayName || null);
-        } else {
-          setUserName(currentUser.displayName || null);
-        }
+        if (!mounted) return;
+        const data = userSnap.exists() ? userSnap.data() : null;
+        setUserName(data?.username || currentUser.displayName || null);
       } catch (error) {
         console.error('Error fetching user profile:', error);
-        setUserName(currentUser.displayName || null);
+        if (mounted) setUserName(currentUser.displayName || null);
       }
-    };
+    });
 
-    checkUser();
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
   }, []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background, alignItems: 'center', justifyContent: 'flex-start', paddingBottom: 40, paddingHorizontal: 20 }}>
-      <Image source={require('@/assets/images/logo_transparent.png')} style={{ height: 120, marginTop: 10, width: 140 }} resizeMode='contain' />
+    <View style={{ flex: 1, backgroundColor: theme.background, alignItems: 'center', justifyContent: 'flex-start', paddingBottom: compactLayout ? 8 : 40, paddingHorizontal: 20 }}>
+      <Image
+        source={require('@/assets/images/logo_transparent.png')}
+        style={{ height: compactLayout ? 90 : 120, marginTop: compactLayout ? 0 : 10, width: compactLayout ? 110 : 140 }}
+        resizeMode='contain'
+      />
 
-      <View style={styles.headerContainer}>
+      <View style={[styles.headerContainer, compactLayout && styles.compactHeaderContainer]}>
         <Text style={[styles.title, { fontSize: responsiveText(textSize + 14), color: theme.text }]}>{t.home}</Text>
         {/* <Text style={[styles.subtitle, { fontSize: responsiveText(textSize - 2), color: theme.textDim }]}>{welcomeText}</Text> */}
       </View>
 
-      <View style={styles.row}>
-        <TouchableOpacity onPress={() => router.push('/explore')} style={[styles.card, { backgroundColor: theme.surface, width: screenWidth / 2 - 40, borderWidth: 1, borderColor: theme.border }]}>
-          <View style={[styles.iconContainer, { backgroundColor: theme.primaryGlow }]}>
+      <View style={[styles.row, compactLayout && styles.compactRow]}>
+        <TouchableOpacity onPress={() => router.push('/explore')} style={[styles.card, compactLayout && styles.compactCard, { backgroundColor: theme.surface, width: screenWidth / 2 - 40, borderWidth: 1, borderColor: theme.border }]}>
+          <View style={[styles.iconContainer, compactLayout && styles.compactIconContainer, { backgroundColor: theme.primaryGlow }]}>
             <MaterialCommunityIcons name="hospital-box" size={32} color={theme.primary} />
           </View>
-          <Text style={[styles.cardText, { fontSize: responsiveText(textSize - 2), color: theme.text, fontWeight: '600' }]}>{t.bookEquipment}</Text>
+          <Text style={[styles.cardText, compactLayout && styles.compactCardText, { fontSize: responsiveText(textSize - 2), color: theme.text, fontWeight: '600' }]}>{t.bookEquipment}</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => router.push('/delivery')} style={[styles.card, { backgroundColor: theme.surface, width: screenWidth / 2 - 40, borderWidth: 1, borderColor: theme.border }]}>
-          <View style={[styles.iconContainer, { backgroundColor: theme.primaryGlow }]}>
+        <TouchableOpacity onPress={() => router.push('/delivery')} style={[styles.card, compactLayout && styles.compactCard, { backgroundColor: theme.surface, width: screenWidth / 2 - 40, borderWidth: 1, borderColor: theme.border }]}>
+          <View style={[styles.iconContainer, compactLayout && styles.compactIconContainer, { backgroundColor: theme.primaryGlow }]}>
             <MaterialCommunityIcons name="car" size={32} color={theme.primary} />
           </View>
-          <Text style={[styles.cardText, { fontSize: responsiveText(textSize - 2), color: theme.text, fontWeight: '600' }]}>{t.delivery}</Text>
+          <Text style={[styles.cardText, compactLayout && styles.compactCardText, { fontSize: responsiveText(textSize - 2), color: theme.text, fontWeight: '600' }]}>{t.delivery}</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.row}>
-        <TouchableOpacity onPress={() => router.push('/assistance')} style={[styles.card, { backgroundColor: theme.surface, width: screenWidth - 40, flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 25, borderWidth: 1, borderColor: theme.border }]}>
-          <View style={[styles.iconContainer, { backgroundColor: theme.primaryGlow, marginRight: 20 }]}>
-            <MaterialCommunityIcons name="hand-heart" size={32} color={theme.primary} />
-          </View>
-          <Text style={[styles.cardText, { fontSize: responsiveText(textSize), color: theme.text, fontWeight: '600', marginTop: 0 }]}>{t.assistance}</Text>
-          <MaterialCommunityIcons name="chevron-right" size={24} color={theme.textDim} style={{ marginLeft: 'auto' }} />
-        </TouchableOpacity>
-      </View>
+      {user ? (
+        <View style={styles.row}>
+          <TouchableOpacity onPress={() => router.push('/assistance')} style={[styles.card, { backgroundColor: theme.surface, width: screenWidth - 40, flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 25, borderWidth: 1, borderColor: theme.border }]}>
+            <View style={[styles.iconContainer, { backgroundColor: theme.primaryGlow, marginRight: 20 }]}>
+              <MaterialCommunityIcons name="hand-heart" size={32} color={theme.primary} />
+            </View>
+            <Text style={[styles.cardText, { fontSize: responsiveText(textSize), color: theme.text, fontWeight: '600', marginTop: 0 }]}>{t.assistance}</Text>
+            <MaterialCommunityIcons name="chevron-right" size={24} color={theme.textDim} style={{ marginLeft: 'auto' }} />
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {!user ? (
-        <View style={styles.authSection}>
-          <Text style={[styles.welcome, { fontSize: responsiveText(textSize + 4), color: theme.text }]}>{t.welcome}</Text>
-          <View style={styles.row}>
-            <TouchableOpacity onPress={() => router.push('/register' as any)} style={[styles.outlineButton, { borderColor: theme.primary, width: screenWidth / 2 - 30 }]}>
-              <Text style={[styles.outlineButtonText, { fontSize: responsiveText(textSize - 2), color: theme.primary }]}>{t.createAccount}</Text>
+        <View style={[styles.authSection, compactLayout && styles.compactAuthSection]}>
+          <Text style={[styles.welcome, compactLayout && styles.compactWelcome, { fontSize: responsiveText(textSize + 4), color: theme.text }]}>{t.welcome}</Text>
+          <View style={[styles.row, styles.authButtonsRow]}>
+            <TouchableOpacity onPress={() => router.push('/register' as any)} style={[styles.outlineButton, styles.authButton, compactLayout && styles.compactAuthButton, { borderColor: theme.primary }]}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.outlineButtonText, { fontSize: responsiveText(textSize - 2), color: theme.primary }]}>{t.createAccount}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => router.push('/login' as any)}
-              style={[styles.button, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.primary, width: screenWidth / 2 - 30 }]}
+              style={[styles.button, styles.authButton, compactLayout && styles.compactAuthButton, { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.primary }]}
             >
-              <Text style={[styles.buttonText, { fontSize: responsiveText(textSize - 2), color: theme.primary }]}>{t.login}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[styles.buttonText, { fontSize: responsiveText(textSize - 2), color: theme.primary }]}>{t.login}</Text>
             </TouchableOpacity>
           </View>
         </View>
       ) : (
-        <View style={styles.row}>
-          <TouchableOpacity onPress={() => router.push('/feedback')} style={[styles.card, { backgroundColor: theme.surface, width: screenWidth - 40, flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 25, borderWidth: 1, borderColor: theme.border }]}>
-            <View style={[styles.iconContainer, { backgroundColor: theme.primaryGlow, marginRight: 20 }]}>
+        <View style={[styles.row, compactLayout && styles.compactRow]}>
+          <TouchableOpacity onPress={() => router.push('/feedback')} style={[styles.card, compactLayout && styles.compactCard, { backgroundColor: theme.surface, width: screenWidth - 40, flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 25, borderWidth: 1, borderColor: theme.border }]}>
+            <View style={[styles.iconContainer, compactLayout && styles.compactIconContainer, { backgroundColor: theme.primaryGlow, marginRight: 20 }]}>
               <MaterialCommunityIcons name="message-text" size={32} color={theme.primary} />
             </View>
-            <Text style={[styles.cardText, { fontSize: responsiveText(textSize), color: theme.text, fontWeight: '600', marginTop: 0 }]}>{t.submitFeedback}</Text>
+            <Text style={[styles.cardText, compactLayout && styles.compactCardText, { fontSize: responsiveText(textSize), color: theme.text, fontWeight: '600', marginTop: 0 }]}>{t.submitFeedback}</Text>
             <MaterialCommunityIcons name="chevron-right" size={24} color={theme.textDim} style={{ marginLeft: 'auto' }} />
           </TouchableOpacity>
         </View>
@@ -129,6 +136,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 25,
   },
+  compactHeaderContainer: {
+    marginBottom: 10,
+  },
   title: {
     fontWeight: '800',
     textAlign: 'center',
@@ -143,6 +153,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexWrap: 'wrap',
   },
+  compactRow: {
+    marginVertical: 4,
+  },
+  authButtonsRow: {
+    flexWrap: 'nowrap',
+    marginVertical: 0,
+    width: '100%',
+  },
   card: {
     padding: 16,
     marginLeft: 8,
@@ -150,10 +168,17 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
   },
+  compactCard: {
+    paddingVertical: 10,
+  },
   iconContainer: {
     padding: 12,
     borderRadius: 16,
     marginBottom: 12,
+  },
+  compactIconContainer: {
+    padding: 8,
+    marginBottom: 4,
   },
   fullButton: {
     padding: 18,
@@ -165,6 +190,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
     textAlign: 'center',
   },
+  compactCardText: {
+    marginTop: 0,
+  },
   authSection: {
     width: '100%',
     alignItems: 'center',
@@ -173,9 +201,26 @@ const styles = StyleSheet.create({
     padding: 25,
     borderRadius: 30,
   },
+  compactAuthSection: {
+    marginTop: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  authButton: {
+    flex: 1,
+    minWidth: 0,
+    margin: 4,
+    paddingHorizontal: 6,
+  },
+  compactAuthButton: {
+    paddingVertical: 10,
+  },
   welcome: {
     fontWeight: '700',
     marginBottom: 15,
+  },
+  compactWelcome: {
+    marginBottom: 8,
   },
   button: {
     padding: 16,

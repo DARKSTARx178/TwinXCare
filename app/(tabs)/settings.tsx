@@ -2,8 +2,7 @@ import { FontSizeOption, useAccessibility } from '@/contexts/AccessibilityContex
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { Ionicons } from '@expo/vector-icons';
-import { Picker } from '@react-native-picker/picker';
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { db } from '@/firebase/firebase';
@@ -17,6 +16,14 @@ const COLOR_OPTIONS = [
 ];
 
 const COLOR_KEYS = ['background', 'text', 'primary', 'unselected', 'unselectedTab', 'icon'];
+
+const LANGUAGE_OPTIONS = [
+  { label: 'English', value: 'en' },
+  { label: '简体中文', value: 'zh' },
+  { label: '繁體中文', value: 'zh-TW' },
+  { label: 'Bahasa Melayu', value: 'ms' },
+  { label: 'தமிழ்', value: 'ta' },
+] as const;
 
 type SettingsTranslation = Pick<
   typeof homeTranslations.en,
@@ -102,6 +109,9 @@ const getA11yPresets = (t: SettingsTranslation) => [
 const SettingsScreen = () => {
   const [version, setVersion] = useState<string>('...');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [advancedUnlocked, setAdvancedUnlocked] = useState(false);
+  const [languageDropdownOpen, setLanguageDropdownOpen] = useState(false);
+  const smallSizeTapCount = useRef(0);
   const { theme, setTheme } = useContext(ThemeContext);
   const colors = theme ?? getDefaultTheme();
   const { lang, setLang } = useLanguage();
@@ -129,6 +139,16 @@ const SettingsScreen = () => {
     COLOR_KEYS.every((k) => (colors as any)[k] === presetTheme[k]);
 
   const activePreset = a11yPresets.find((p) => isPresetMatch(p.theme));
+
+  const handleFontSizeSelect = (size: FontSizeOption) => {
+    setFontSize(size);
+    if (size === 'small') {
+      smallSizeTapCount.current += 1;
+      if (smallSizeTapCount.current >= 7) setAdvancedUnlocked(true);
+    } else {
+      smallSizeTapCount.current = 0;
+    }
+  };
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingBottom: 60 }}>
@@ -177,21 +197,43 @@ const SettingsScreen = () => {
               <Ionicons name="language-outline" size={20} color={colors.text} />
               <Text style={[styles.controlLabel, { color: colors.text, fontSize: textSize - 2 }]}>{t.language}</Text>
             </View>
-            <View style={styles.pickerWrap}>
-              <Picker
-                selectedValue={lang}
-                style={{ color: colors.text, width: 140 }}
-                itemStyle={{ color: colors.text, fontSize: textSize - 4 }}
-                onValueChange={(v) => setLang(v)}
-                mode="dropdown"
-              >
-                <Picker.Item label="English" value="en" />
-                <Picker.Item label="简体中文" value="zh" />
-                <Picker.Item label="Bahasa Melayu" value="ms" />
-                <Picker.Item label="தமிழ்" value="ta" />
-              </Picker>
-            </View>
+            <TouchableOpacity
+              style={[styles.languagePickerButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={() => setLanguageDropdownOpen((open) => !open)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: languageDropdownOpen }}
+            >
+              <Text style={[styles.languagePickerText, { color: colors.text, fontSize: textSize - 4 }]}>
+                {LANGUAGE_OPTIONS.find((option) => option.value === lang)?.label ?? 'English'}
+              </Text>
+              <Ionicons name={languageDropdownOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textDim} />
+            </TouchableOpacity>
           </View>
+
+          {languageDropdownOpen && (
+            <View style={[styles.languageDropdown, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {LANGUAGE_OPTIONS.map((option) => {
+                const selected = option.value === lang;
+                return (
+                  <TouchableOpacity
+                    key={option.value}
+                    style={[styles.languageOption, selected && { backgroundColor: colors.primaryGlow }]}
+                    onPress={() => {
+                      setLang(option.value);
+                      setLanguageDropdownOpen(false);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.languageOptionText, { color: selected ? colors.primary : colors.text, fontSize: textSize - 3 }]}>
+                      {option.label}
+                    </Text>
+                    {selected && <Ionicons name="checkmark" size={18} color={colors.primary} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
           <View style={[styles.separator, { backgroundColor: colors.text + '10' }]} />
 
@@ -207,7 +249,7 @@ const SettingsScreen = () => {
                 return (
                   <TouchableOpacity
                     key={s}
-                    onPress={() => setFontSize(val as FontSizeOption)}
+                    onPress={() => handleFontSizeSelect(val as FontSizeOption)}
                     style={[styles.sizeBtn, active && { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.surface }]}
                   >
                     <Text style={[styles.sizeBtnText, { color: active ? colors.primary : colors.text, fontSize: textSize - 4 }]}>{s}</Text>
@@ -219,47 +261,49 @@ const SettingsScreen = () => {
         </View>
       </View>
 
-      <View style={styles.section}>
-        <TouchableOpacity
-          style={styles.advancedToggle}
-          onPress={() => setShowAdvanced(!showAdvanced)}
-        >
-          <Text style={[styles.sectionTitle, { color: colors.text, fontSize: textSize + 2, marginBottom: 0 }]}>{t.advancedConfiguration}</Text>
-          <Ionicons name={showAdvanced ? "chevron-up" : "chevron-down"} size={20} color={colors.text} />
-        </TouchableOpacity>
+      {advancedUnlocked && (
+        <View style={styles.section}>
+          <TouchableOpacity
+            style={styles.advancedToggle}
+            onPress={() => setShowAdvanced(!showAdvanced)}
+          >
+            <Text style={[styles.sectionTitle, { color: colors.text, fontSize: textSize + 2, marginBottom: 0 }]}>{t.advancedConfiguration}</Text>
+            <Ionicons name={showAdvanced ? "chevron-up" : "chevron-down"} size={20} color={colors.text} />
+          </TouchableOpacity>
 
-        {showAdvanced && (
-          <View style={[styles.advancedPanel, { backgroundColor: colors.unselectedTab }]}>
-            <Text style={[styles.devNote, { color: colors.text + '70', fontSize: textSize - 5 }]}>
-              {t.modifyThemeIndividually}
-            </Text>
-            {COLOR_KEYS.map((key) => (
-              <View key={key} style={styles.tokenRow}>
-                <Text style={[styles.tokenName, { color: colors.text, fontSize: textSize - 6 }]}>{key.toUpperCase()}</Text>
-                <View style={styles.swatchGrid}>
-                  {COLOR_OPTIONS.map((c) => (
-                    <TouchableOpacity
-                      key={c}
-                      onPress={() => setTheme({ ...colors, [key]: c } as any)}
-                      style={[styles.swatch, { backgroundColor: c, borderColor: (colors as any)[key] === c ? colors.text : 'transparent' }]}
-                    />
-                  ))}
+          {showAdvanced && (
+            <View style={[styles.advancedPanel, { backgroundColor: colors.unselectedTab }]}>
+              <Text style={[styles.devNote, { color: colors.text + '70', fontSize: textSize - 5 }]}>
+                {t.modifyThemeIndividually}
+              </Text>
+              {COLOR_KEYS.map((key) => (
+                <View key={key} style={styles.tokenRow}>
+                  <Text style={[styles.tokenName, { color: colors.text, fontSize: textSize - 6 }]}>{key.toUpperCase()}</Text>
+                  <View style={styles.swatchGrid}>
+                    {COLOR_OPTIONS.map((c) => (
+                      <TouchableOpacity
+                        key={c}
+                        onPress={() => setTheme({ ...colors, [key]: c } as any)}
+                        style={[styles.swatch, { backgroundColor: c, borderColor: (colors as any)[key] === c ? colors.text : 'transparent' }]}
+                      />
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ))}
-            <TouchableOpacity
-              style={[styles.resetBtn, { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.surface }]}
-              onPress={() => setTheme(getDefaultTheme())}
-            >
-              <Text style={[styles.resetBtnText, { color: colors.primary, fontSize: textSize - 3 }]}>{t.restoreDefaults}</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
+              ))}
+              <TouchableOpacity
+                style={[styles.resetBtn, { borderColor: colors.primary, borderWidth: 2, backgroundColor: colors.surface }]}
+                onPress={() => setTheme(getDefaultTheme())}
+              >
+                <Text style={[styles.resetBtnText, { color: colors.primary, fontSize: textSize - 3 }]}>{t.restoreDefaults}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      )}
 
       <View style={styles.footer}>
         <Text style={[styles.footerText, { color: colors.text + '50', fontSize: textSize - 5 }]}>
-          TwinXCare alpha-{version}
+          TwinXCare beta-{version}
         </Text>
         <Text style={[styles.footerText, { color: colors.text + '30', fontSize: textSize - 5 }]}>
           © 2025, 2026 MASSIVE Productions
@@ -321,7 +365,35 @@ const styles = StyleSheet.create({
   controlInfo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   controlLabel: { fontSize: 14, fontWeight: '700' },
   separator: { height: 1, marginHorizontal: 16 },
-  pickerWrap: { height: 50, justifyContent: 'center' },
+  languagePickerButton: {
+    minWidth: 150,
+    maxWidth: 190,
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  languagePickerText: { flexShrink: 1, fontWeight: '700' },
+  languageDropdown: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 5,
+  },
+  languageOption: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  languageOptionText: { fontWeight: '600' },
   sizeToggle: { flexDirection: 'row', gap: 4, backgroundColor: 'rgba(0,0,0,0.05)', padding: 4, borderRadius: 12 },
   sizeBtn: { width: 36, height: 32, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
   sizeBtnText: { fontSize: 12, fontWeight: '900' },

@@ -1,7 +1,19 @@
-// import { onAuthStateChanged, User } from "firebase/auth";
-// import { auth } from '@/utils/firebase';
+import { auth } from '@/firebase/firebase';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { useEffect, useState } from 'react';
 
-// Stub hook: always returns null user and not loading
 export const useAuth = () => {
-    return { user: null, loading: false };
+  const [user, setUser] = useState<User | null>(auth.currentUser);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setLoading(false);
+    });
+
+    return unsubscribe;
+  }, []);
+
+  return { user, loading };
 };

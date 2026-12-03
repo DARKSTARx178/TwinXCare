@@ -1,4 +1,5 @@
 import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ThemeContext } from '@/contexts/ThemeContext';
 import { EquipmentStockLocation, PICKUP_LOCATIONS } from '@/utils/equipmentStock';
@@ -33,6 +34,7 @@ const Marker = NativeMaps?.Marker;
 export default function OrderPage() {
   const params = useLocalSearchParams();
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const { fontSize } = useAccessibility();
   const { lang } = useLanguage();
   const { theme } = useContext(ThemeContext);
@@ -77,7 +79,7 @@ export default function OrderPage() {
   const selectedPickup = stockLocations.find((location) => location.id === selectedPickupId) || null;
   const selectedStock = selectedPickup ? Number(selectedPickup.stock || 0) : fallbackStock;
   const maxQty = Math.max(1, selectedStock);
-  const canRent = totalStock > 0 && !!selectedPickup && selectedStock >= quantity;
+  const canRent = !!user && totalStock > 0 && !!selectedPickup && selectedStock >= quantity;
 
   const getRentalDays = () => {
     const msPerDay = 24 * 60 * 60 * 1000;
@@ -110,6 +112,7 @@ export default function OrderPage() {
   });
 
   function handleSwipe() {
+    if (!user || !canRent || swiped) return;
     setSwiped(true);
     setTimeout(() => {
       router.replace({
@@ -331,20 +334,40 @@ export default function OrderPage() {
         </View>
 
         <View style={styles.swipeArea}>
-          <View style={[styles.swipeTrack, { backgroundColor: '#F1F5F9' }]} {...(canRent ? panResponder.panHandlers : {})}>
-            <Text style={[styles.swipeActionText, { color: theme.textDim, fontSize: responsiveText(textSize - 6) }]}>
-              {swiped ? t.confirmed.toUpperCase() : canRent ? t.rent.toUpperCase() : t.selectAvailablePickup.toUpperCase()}
-            </Text>
-            <Animated.View style={[
-              styles.swipeThumb,
-              { backgroundColor: !canRent ? '#CBD5E1' : theme.primary },
-              { transform: [{ translateX: swipeX }] },
-              swiped && { backgroundColor: '#10b981' },
-              { borderWidth: 2, borderColor: '#fff' }
-            ]}>
-              <Ionicons name={swiped ? 'checkmark' : 'chevron-forward'} size={24} color="#fff" />
-            </Animated.View>
-          </View>
+          {authLoading ? (
+            <View style={[styles.signInPrompt, { backgroundColor: theme.unselectedTab, borderColor: theme.border }]}>
+              <Text style={[styles.signInPromptText, { color: theme.textDim, fontSize: responsiveText(textSize - 6) }]}>
+                {t.authenticatingSession}
+              </Text>
+            </View>
+          ) : !user ? (
+            <View style={[styles.signInPrompt, { backgroundColor: theme.primaryGlow, borderColor: theme.border }]}>
+              <Text style={[styles.signInPromptText, { color: theme.text, fontSize: responsiveText(textSize - 6) }]}>
+                {t.signInFirst}
+              </Text>
+              <TouchableOpacity
+                style={[styles.signInButton, { backgroundColor: theme.primary }]}
+                onPress={() => router.push('/login')}
+              >
+                <Text style={[styles.signInButtonText, { fontSize: responsiveText(textSize - 6) }]}>{t.login}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={[styles.swipeTrack, { backgroundColor: '#F1F5F9' }]} {...(canRent ? panResponder.panHandlers : {})}>
+              <Text style={[styles.swipeActionText, { color: theme.textDim, fontSize: responsiveText(textSize - 6) }]}>
+                {swiped ? t.confirmed.toUpperCase() : canRent ? t.rent.toUpperCase() : t.selectAvailablePickup.toUpperCase()}
+              </Text>
+              <Animated.View style={[
+                styles.swipeThumb,
+                { backgroundColor: !canRent ? '#CBD5E1' : theme.primary },
+                { transform: [{ translateX: swipeX }] },
+                swiped && { backgroundColor: '#10b981' },
+                { borderWidth: 2, borderColor: '#fff' }
+              ]}>
+                <Ionicons name={swiped ? 'checkmark' : 'chevron-forward'} size={24} color="#fff" />
+              </Animated.View>
+            </View>
+          )}
         </View>
       </View>
     </View>
@@ -482,6 +505,20 @@ const styles = StyleSheet.create({
   totalLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
   totalPrice: { fontSize: 24, fontWeight: '900' },
   swipeArea: { flex: 1.5, marginLeft: 10 },
+  signInPrompt: {
+    minHeight: 60,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 18,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  signInPromptText: { flex: 1, fontWeight: '700' },
+  signInButton: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12 },
+  signInButtonText: { color: '#fff', fontWeight: '800' },
   swipeTrack: {
     width: '100%',
     height: 60,
